@@ -1,9 +1,26 @@
-import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { BarChart3, Users, Briefcase, Globe } from 'lucide-react'
 import { apiClient } from '@/lib/api'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+
+type Range = 'all' | '30d' | '7d' | '1d'
+
+const RANGES: Array<{ value: Range; label: string; subtitle: string }> = [
+  { value: 'all', label: 'All time', subtitle: 'All time overview.' },
+  { value: '30d', label: '30 days', subtitle: 'Last 30 days overview.' },
+  { value: '7d', label: '1 week', subtitle: 'Last 7 days overview.' },
+  { value: '1d', label: '1 day', subtitle: 'Last 24 hours overview.' },
+]
 
 interface Stats {
-  period_days: number
+  period_days: number | null
   page_views: {
     total: number
     unique_visitors: number
@@ -17,8 +34,8 @@ interface Stats {
   }
 }
 
-async function getStats(days: number): Promise<Stats> {
-  const res = await apiClient<{ status: string; data: Stats }>(`/stats?days=${days}`)
+async function getStats(range: Range): Promise<Stats> {
+  const res = await apiClient<{ status: string; data: Stats }>(`/stats?range=${range}`)
   return res.data
 }
 
@@ -35,10 +52,13 @@ function StatCard({ label, value, icon: Icon }: { label: string; value: number |
 }
 
 export function AdminStatsPage() {
+  const [range, setRange] = useState<Range>('30d')
   const { data: stats, isLoading } = useQuery({
-    queryKey: ['admin-stats', 30],
-    queryFn: () => getStats(30),
+    queryKey: ['admin-stats', range],
+    queryFn: () => getStats(range),
+    placeholderData: keepPreviousData,
   })
+  const current = RANGES.find((r) => r.value === range) ?? RANGES[1]
 
   if (isLoading) {
     return (
@@ -55,9 +75,23 @@ export function AdminStatsPage() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-display text-3xl text-[var(--text-primary)]">Stats</h1>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">Last 30 days overview.</p>
+      <div className="flex items-end justify-between gap-4">
+        <div>
+          <h1 className="text-display text-3xl text-[var(--text-primary)]">Stats</h1>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">{current.subtitle}</p>
+        </div>
+        <Select value={range} onValueChange={(v) => setRange(v as Range)}>
+          <SelectTrigger className="w-36 bg-[var(--bg-card)] border-[var(--border-subtle)] h-9 text-xs">
+            <SelectValue>{current.label}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            {RANGES.map((r) => (
+              <SelectItem key={r.value} value={r.value} className="text-xs">
+                {r.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
