@@ -1,7 +1,7 @@
 import hashlib
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.model.analytics import PageView
@@ -64,26 +64,34 @@ class PageViewService:
             logger.error(f"Error recording page view: {e}")
             return False
 
-    async def get_stats(self, days: int = 30) -> dict:
-        """Return aggregated stats for the admin dashboard."""
-        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+    async def get_stats(self, days: int | None = 30) -> dict:
+        """Return aggregated stats for the admin dashboard.
+
+        ``days=None`` means all time (no lower bound).
+        """
+        cutoff = (
+            None if days is None else datetime.now(timezone.utc) - timedelta(days=days)
+        )
+
+        def since(col):
+            return true() if cutoff is None else col >= cutoff
 
         # Total page views in period
         total_views = await self.db.scalar(
-            select(func.count(PageView.id)).where(PageView.created_at >= cutoff)
+            select(func.count(PageView.id)).where(since(PageView.created_at))
         )
 
         # Unique visitors in period
         unique_visitors = await self.db.scalar(
             select(func.count(func.distinct(PageView.visitor_hash))).where(
-                PageView.created_at >= cutoff
+                since(PageView.created_at)
             )
         )
 
         # Top paths
         top_paths_result = await self.db.execute(
             select(PageView.path, func.count(PageView.id).label("views"))
-            .where(PageView.created_at >= cutoff)
+            .where(since(PageView.created_at))
             .group_by(PageView.path)
             .order_by(text("views DESC"))
             .limit(10)
@@ -93,7 +101,7 @@ class PageViewService:
         # Top referrers (excluding null)
         top_referrers_result = await self.db.execute(
             select(PageView.referrer, func.count(PageView.id).label("views"))
-            .where(PageView.created_at >= cutoff, PageView.referrer.isnot(None))
+            .where(since(PageView.created_at), PageView.referrer.isnot(None))
             .group_by(PageView.referrer)
             .order_by(text("views DESC"))
             .limit(10)
@@ -105,7 +113,7 @@ class PageViewService:
         # Job origin breakdown
         job_origin_result = await self.db.execute(
             select(Job.origin, func.count(Job.id))
-            .where(Job.created_at >= cutoff)
+            .where(since(Job.created_at))
             .group_by(Job.origin)
         )
         jobs_by_origin = {row[0]: row[1] for row in job_origin_result.all()}
@@ -113,7 +121,7 @@ class PageViewService:
         # Job status breakdown
         job_status_result = await self.db.execute(
             select(Job.status, func.count(Job.id))
-            .where(Job.created_at >= cutoff)
+            .where(since(Job.created_at))
             .group_by(Job.status)
         )
         jobs_by_status = {row[0]: row[1] for row in job_status_result.all()}
