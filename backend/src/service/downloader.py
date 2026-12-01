@@ -154,6 +154,20 @@ def _safe_float(value: object) -> float | None:
         return None
 
 
+def _pick_thumbnail(raw: dict) -> str | None:
+    """Best preview image URL from a yt-dlp info dict.
+
+    yt-dlp sets ``thumbnail`` to its preferred choice; otherwise ``thumbnails`` is
+    sorted worst-to-best, so the last entry is the best.
+    """
+    if raw.get("thumbnail"):
+        return raw["thumbnail"]
+    for t in reversed(raw.get("thumbnails") or []):
+        if t and t.get("url"):
+            return t["url"]
+    return None
+
+
 def _raw_to_extracted_info(raw: dict) -> _ExtractedInfo:
     """Pull just the fields we need from yt-dlp's response.
 
@@ -171,6 +185,8 @@ def _raw_to_extracted_info(raw: dict) -> _ExtractedInfo:
             url=raw.get("webpage_url") or "",
             title=raw.get("title") or "",
             description=raw.get("description"),
+            # playlists often have no image of their own — fall back to the first entry's
+            thumbnail=_pick_thumbnail(raw) or next((e.thumbnail for e in entries if e.thumbnail), None),
             is_playlist=True,
             playlist_title=raw.get("title"),
             playlist_count=raw.get("playlist_count") or len(entries),
@@ -183,6 +199,7 @@ def _raw_to_extracted_info(raw: dict) -> _ExtractedInfo:
         url=raw.get("webpage_url") or "",
         title=raw.get("title") or "",
         description=raw.get("description"),
+        thumbnail=_pick_thumbnail(raw),
         duration_seconds=_safe_float(raw.get("duration")),
         width=raw.get("width"),
         height=raw.get("height"),
@@ -207,6 +224,7 @@ def build_source_meta(info: _ExtractedInfo) -> dict:
             "url": info.url,
             "title": info.title,
             "description": info.description,
+            "thumbnail": info.thumbnail,
         },
         "media": {
             "duration_seconds": info.duration_seconds,
@@ -217,6 +235,28 @@ def build_source_meta(info: _ExtractedInfo) -> dict:
             "audio_codec": info.audio_codec,
             "video_bitrate": info.video_bitrate,
             "audio_bitrate": info.audio_bitrate,
+        },
+    }
+
+
+def build_playlist_source_meta(info: _ExtractedInfo, selected_count: int) -> dict:
+    """source_metadata for a playlist parent job (the "folder").
+
+    Carries the same ``source`` keys as a normal job (so title/thumbnail lookups
+    work unchanged) plus a ``playlist`` block with entry counts.
+    """
+    return {
+        "source": {
+            "platform": info.platform,
+            "video_id": info.video_id,
+            "url": info.url,
+            "title": info.playlist_title or info.title,
+            "description": info.description,
+            "thumbnail": info.thumbnail,
+        },
+        "playlist": {
+            "count": info.playlist_count,
+            "selected_count": selected_count,
         },
     }
 
@@ -250,6 +290,7 @@ def download(
     *,
     fmt: _FormatPreference = _FormatPreference.BEST,
     source_type: str = "video",
+    playlist_item: int = 1,
 ) -> DownloadResult:
     """Download media from *url* into *workspace_dir*.
 
@@ -258,6 +299,9 @@ def download(
         workspace_dir: Absolute path to the job's isolated workspace directory. Must already exist (caller creates it).
         fmt: Quality preference — default BEST.
         source_type: ``"video"`` or ``"audio"`` — affects format-string selection.
+        playlist_item: 1-based entry to fetch when *url* resolves to a multi-entry
+            post (e.g. an X quote post whose entries all share one URL). A job
+            downloads exactly one media item; for plain single-video URLs this is a no-op.
 
     Returns:
         A ``DownloadResult`` with the local file path, stripped-down metadata, and pre-built ``Artifact`` schema ready for the FFmpeg pipeline.
@@ -273,9 +317,10 @@ def download(
     raw: dict = {}
     for client in ("android_vr", "web_safari"):
         opts = _build_ydl_opts(workspace_dir, format_string, download=True, client=client)
+        opts["playlist_items"] = str(playlist_item)
         try:
             with yt_dlp.YoutubeDL(opts) as ydl:
-                logger.info(f"Downloading {url} (format={fmt.value}, client={client})")
+                logger.info(f"Downloading {url} (format={fmt.value}, client={client}, item={playlist_item})")
                 raw = ydl.extract_info(url, download=True)
                 logger.info(f"Download complete — title={raw.get('title', 'unknown')} (client={client})")
                 break
@@ -284,6 +329,13 @@ def download(
                 logger.warning(f"android_vr blocked for {url}, falling back to web_safari: {exc}")
                 continue
             raise
+
+    # A multi-entry URL comes back as a playlist wrapper around the one entry we
+    # asked for — unwrap it so the artifact carries that video's real metadata.
+    if raw.get("_type") == "playlist":
+        entries = [e for e in (raw.get("entries") or []) if e is not None]
+        if entries:
+            raw = entries[0]
 
     ext = raw.get("ext", "mp4")
     local_path = str(Path(workspace_dir) / f"input.{ext}")
@@ -322,6 +374,7 @@ def build_artifact(info: _ExtractedInfo, local_path: str, job_id: str = "unknown
         url=info.url,
         title=info.title,
         description=info.description,
+        thumbnail=info.thumbnail,
     )
 
     try:
