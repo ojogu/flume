@@ -1,0 +1,140 @@
+# Image-based production stack for the flume app services. Run via deploy.yml, or by hand:
+#   BACKEND_TAG=sha-<commit> WEB_TAG=sha-<commit> \
+#   docker compose -p flume_prod -f compose.prod.yaml up -d --no-build backend
+#
+# Replaces ONLY: backend, worker, beat, flower, frontend. Everything else (cache, queue,
+# otel, loki, tempo, prometheus, grafana, pot-provider, docs) keeps running from the dev
+# docker-compose.yml project `flume`, and is reached over that project's networks, which
+# is why the networks below are external. Same host ports as the dev stack, so the
+# Nginx config (/etc/nginx/conf.d/flume.conf) does not change.
+
+networks:
+  observability:
+    external: true
+    name: flume_observability
+  app:
+    external: true
+    name: flume_app
+  pgbouncer-net:
+    external: true
+    name: pgbouncer-net
+
+volumes:
+  workspaces:
+    external: true
+    name: flume_workspaces
+
+services:
+  backend:
+    image: ghcr.io/ojogu/flume-backend:${BACKEND_TAG:-main}
+    ports:
+      - "127.0.0.1:5001:5000"
+    env_file:
+      - ./backend/.env
+    volumes:
+      - ./backend/logs:/app/logs
+      - ./backend/cookies:/app/cookies:rw
+    command: uvicorn src.main:app --host 0.0.0.0 --port 5000
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 256M
+    # `migrate` runs once per deploy and must succeed before the API starts.
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - observability
+      - app
+      - pgbouncer-net
+
+  # One-shot schema migration. Same image tag as backend, so `pull` fetches it once.
+  migrate:
+    image: ghcr.io/ojogu/flume-backend:${BACKEND_TAG:-main}
+    command: alembic upgrade head
+    env_file:
+      - ./backend/.env
+    restart: "no"
+    networks:
+      - pgbouncer-net
+
+  worker:
+    image: ghcr.io/ojogu/flume-backend:${BACKEND_TAG:-main}
+    command: celery -A celery_app.celery.bg_task worker -l info -Q default_queue,email_queue,orchestrator_queue,download_queue,webhook_queue,media_queue
+    env_file:
+      - ./backend/.env
+    environment:
+      - CELERY_WORKER=true
+      - CELERYD_CONCURRENCY=2
+      - GRPC_ENABLE_FORK_SUPPORT=false
+      - POT_PROVIDER_BASE_URL=http://pot-provider:4416
+    volumes:
+      - ./backend/logs:/app/logs
+      - ./backend/cookies:/app/cookies:rw
+      - workspaces:/var/lib/flume/workspaces
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+        reservations:
+          memory: 512M
+    networks:
+      - observability
+      - pgbouncer-net
+
+  beat:
+    image: ghcr.io/ojogu/flume-backend:${BACKEND_TAG:-main}
+    command: celery -A celery_app.celery.bg_task beat -l info
+    env_file:
+      - ./backend/.env
+    environment:
+      - CELERY_WORKER=true
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 256M
+    networks:
+      - observability
+      - pgbouncer-net
+    volumes:
+      - workspaces:/var/lib/flume/workspaces
+
+  flower:
+    image: ghcr.io/ojogu/flume-backend:${BACKEND_TAG:-main}
+    command: celery -A celery_app.celery:bg_task flower --port=5555 --address=0.0.0.0
+    env_file:
+      - ./backend/.env
+    ports:
+      # Loopback only: the dev stack published this on 0.0.0.0. Reach it over an SSH tunnel.
+      - "127.0.0.1:5555:5555"
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+        reservations:
+          memory: 128M
+    networks:
+      - observability
+      - pgbouncer-net
+
+  frontend:
+    image: ghcr.io/ojogu/flume-web:${WEB_TAG:-main}
+    ports:
+      - "127.0.0.1:5174:80"
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+        reservations:
+          memory: 64M
+    networks:
+      - app

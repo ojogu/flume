@@ -72,3 +72,5 @@ ojogu.jpg
 
 # Marketing video project
 flume-marketing-video/
+# deploy.yml writes the per-commit prod compose file here on the VPS
+.deploy/

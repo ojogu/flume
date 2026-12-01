@@ -13,12 +13,19 @@ where flume differs (monorepo, Celery + RabbitMQ, no tests yet, no migration bas
 | --- | --- |
 | `.github/workflows/ci.yml` (PR checks) | Done |
 | `docs/deploy.md` (this file) | Done |
-| `compose.prod.yaml` (image-based prod stack) | Not written yet |
-| `.github/workflows/deploy.yml` (build, push, SSH deploy) | Not written yet |
+| `compose.prod.yaml` (image-based prod stack) | Written |
+| `.github/workflows/deploy.yml` (build, push, SSH deploy) | Written |
+| Cutover | Happens on the first merge to `main` that contains these files |
 
-Until the last two land, production is the dev `docker-compose.yml` stack running on the
-VPS (bind-mounted `src/`, `uvicorn --reload`) and is deployed by hand with `make deploy`.
-Sections 2, 3, 6 and 7 describe the target; section 9 lists what works today.
+Before the cutover, production is the dev `docker-compose.yml` stack running on the VPS
+(bind-mounted `src/`, `uvicorn --reload`), deployed by hand with `make deploy`. The first
+`deploy.yml` run replaces its app containers (section 6). After that, deploys are automatic
+and `make deploy` must not be used for the app services.
+
+`compose.prod.yaml` replaces only `backend`, `worker`, `beat`, `flower` and `frontend`.
+`cache`, `queue`, the observability stack, `pot-provider` and `docs` keep running from the
+dev compose project `flume`; the prod stack joins its networks (`flume_observability`,
+`flume_app`) and volume (`flume_workspaces`) as external resources.
 
 **Part A: How deploys work**
 
@@ -112,13 +119,24 @@ deploy, so the server keeps the old version.
    ```bash
    cd /home/ojogu/projects/flume
    export BACKEND_TAG=sha-<commit> WEB_TAG=sha-<commit>
-   docker compose -p flume_prod -f compose.prod.yaml pull
+   # compose file for exactly this commit, into the gitignored .deploy/ folder
+   # (the VPS checkout is a working tree, so the job never runs `git pull`)
+   git fetch origin main && git show <commit>:compose.prod.yaml > .deploy/compose.prod.yaml
+   docker compose -p flume_prod -f .deploy/compose.prod.yaml pull
+   # cutover: remove the dev-compose app containers that hold the same ports (no-op after the first deploy)
+   docker rm -f flume-backend-1 flume-worker-1 flume-beat-1 flume-flower-1 flume-frontend-1
    # backend waits for the one-shot `migrate` service (alembic upgrade head)
-   docker compose -p flume_prod -f compose.prod.yaml up -d --no-build backend
+   docker compose -p flume_prod -f .deploy/compose.prod.yaml up -d --no-build backend
    curl -sf http://127.0.0.1:5001/health/ready   # retries 60s, fails the job if down
    # workers run the same image; restart them only after the migration applied
-   docker compose -p flume_prod -f compose.prod.yaml up -d --no-build worker beat flower frontend
+   docker compose -p flume_prod -f .deploy/compose.prod.yaml up -d --no-build worker beat flower frontend
    ```
+
+Expect roughly a minute of downtime on the first deploy, between removing the old backend
+and the new one passing readiness. Later deploys replace containers in place.
+
+Flower is published on `127.0.0.1:5555` only (the dev stack exposed it on all interfaces).
+Reach it with `ssh -L 5555:127.0.0.1:5555 <vps>`.
 
 **Health gate.** The deploy polls `/health/ready`, not `/health`.
 
@@ -134,8 +152,8 @@ finished cannot pass the gate. Both endpoints sit at the app root (`/health`), n
 ## 7. Rollback (no rebuild)
 
 ```bash
-BACKEND_TAG=sha-<previous-commit> docker compose -p flume_prod -f compose.prod.yaml up -d backend worker beat flower
-WEB_TAG=sha-<previous-commit> docker compose -p flume_prod -f compose.prod.yaml up -d frontend
+BACKEND_TAG=sha-<previous-commit> docker compose -p flume_prod -f .deploy/compose.prod.yaml up -d backend worker beat flower
+WEB_TAG=sha-<previous-commit> docker compose -p flume_prod -f .deploy/compose.prod.yaml up -d frontend
 ```
 
 Find SHAs in the repo's Actions run history. Rolling back does not undo a migration; if
@@ -166,12 +184,12 @@ Other items:
 ## 9. Cheat sheet
 
 ```bash
-make deploy                         # today's manual deploy: stop, rebuild all, start
+make deploy                         # pre-cutover manual deploy only; do not use for app services after it
 make logs/backend                   # tail backend logs
 make migrate-up                     # alembic upgrade head
 curl -s http://127.0.0.1:5001/health         # alive? -> {"status":"ok"}
 curl -s http://127.0.0.1:5001/health/ready   # ready? 200 with per-check results, 503 if not
-docker compose -p flume_prod -f compose.prod.yaml config   # dry-render the prod stack
+docker compose -p flume_prod -f .deploy/compose.prod.yaml config   # dry-render the prod stack
 ```
 
 ## 10. Troubleshooting (symptom, cause, fix)
