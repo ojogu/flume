@@ -1,0 +1,185 @@
+# Flume deployment guide
+
+How code gets from `git push` to `https://flume.ojogulabs.xyz`. Modelled on
+`projects/immiro/docs/deploy.md`; the pipeline shape is the same, the details differ
+where flume differs (monorepo, Celery + RabbitMQ, no tests yet, no migration baseline).
+
+- **Part A: How deploys work.** 1 Shape, 2 Environments, 3 Images, 4 Branch and PR flow, 5 What CI checks, 6 What each deploy does, 7 Rollback, 8 Secrets
+- **Part B: Quick reference.** 9 Cheat sheet, 10 Troubleshooting, 11 Gotchas
+
+## Status
+
+| Piece | State |
+| --- | --- |
+| `.github/workflows/ci.yml` (PR checks) | Done |
+| `docs/deploy.md` (this file) | Done |
+| `compose.prod.yaml` (image-based prod stack) | Not written yet |
+| `.github/workflows/deploy.yml` (build, push, SSH deploy) | Not written yet |
+
+Until the last two land, production is the dev `docker-compose.yml` stack running on the
+VPS (bind-mounted `src/`, `uvicorn --reload`) and is deployed by hand with `make deploy`.
+Sections 2, 3, 6 and 7 describe the target; section 9 lists what works today.
+
+**Part A: How deploys work**
+
+## 1. The shape
+
+```mermaid
+flowchart TD
+  P[Branch + PR: ci.yml runs lint, migrations check, web build] --> A[Merge to main]
+  A --> B[deploy.yml: runs ci.yml again as the gate]
+  B --> C["Build backend + web images, push to GHCR<br/>tags :main and :sha-commit"]
+  C --> D[SSH into the VPS, pull, up -d, health-gate]
+  D --> E["Host Nginx<br/>/etc/nginx/conf.d/flume.conf, TLS via certbot"]
+  E -->|"/v1/*"| F["Backend 127.0.0.1:5001"]
+  E -->|"/docs"| H["Docs 127.0.0.1:5175"]
+  E -->|"everything else"| G["Frontend 127.0.0.1:5174"]
+```
+
+One repo (`ojogu/flume`), one pipeline, one VPS (`62.171.156.198`, hostname `vmi3030157`).
+The VPS checkout is `/home/ojogu/projects/flume`.
+
+## 2. Environments
+
+|          | Dev (laptop / today's VPS stack) | Prod (target)                         |
+| -------- | -------------------------------- | ------------------------------------- |
+| Compose  | `docker-compose.yml`             | `compose.prod.yaml` (standalone file) |
+| Backend  | `127.0.0.1:5001` (reload, bind mounts) | `127.0.0.1:5001` (image, no mounts) |
+| Frontend | `127.0.0.1:5174`                 | `127.0.0.1:5174` (GHCR image)         |
+| Docs     | `127.0.0.1:5175`                 | `127.0.0.1:5175`                      |
+| Flower   | `:5555`                          | `127.0.0.1:5555`                      |
+| Env file | `backend/.env` (gitignored)      | `backend/.env` on the VPS             |
+| Database | PostgreSQL via `pgbouncer-net`   | same                                  |
+| Broker   | RabbitMQ `queue` container       | same                                  |
+| Cache    | Redis `cache` container          | same                                  |
+
+Prod keeps the dev ports so the existing Nginx config does not change.
+
+## 3. Images (GHCR)
+
+Tags per build: `:main` (floating) and `:sha-<full-commit>` (pinned, what prod runs).
+
+- `ghcr.io/ojogu/flume-backend` (context `./backend`; also used by worker, beat, flower, migrate)
+- `ghcr.io/ojogu/flume-web` (context `./web`, target `prod`)
+
+VPS pull auth (one-time, classic PAT with `read:packages`):
+`echo TOKEN | docker login ghcr.io -u ojogu --password-stdin`.
+If this was never run, the first deploy fails at `pull`.
+
+## 4. Branch and PR flow
+
+1. Work on a branch: `git switch -c fix/short-name`. One change per branch.
+2. Push and open a PR to `main`.
+3. `ci.yml` runs on the PR. It does not build or deploy.
+4. Review the diff, confirm the checks are green, merge.
+5. The push to `main` triggers `deploy.yml`, which calls `ci.yml` first and only then builds and deploys.
+
+`deploy.yml` reuses `ci.yml` through `workflow_call`, so there is one copy of the checks
+(immiro keeps two and has to edit both).
+
+If the repo is on a plan where branch protection is not enforced, a red `ci.yml` does not
+block the merge button. `deploy.yml` is the hard gate: a failed check skips build and
+deploy, so the server keeps the old version.
+
+## 5. What CI checks
+
+`ci.yml` has three jobs:
+
+1. **`backend-lint`:** `ruff check src/ celery_app/` in `backend/`.
+2. **`backend-verify`:** on a throwaway Postgres 16 with dummy settings and no `.env` file:
+   - exactly one alembic head. Two heads (two branches each adding a migration) make
+     `alembic upgrade head` fail with "multiple heads";
+   - the models build a schema on an empty database (`init_db()` runs `create_all`);
+   - `alembic stamp head` then `alembic check`: fails if a model change has no migration.
+3. **`web`:** `npm ci --legacy-peer-deps` and `npm run build` (`tsc` + `vite build`) in `web/`.
+
+**Known gaps**
+
+- The migration chain cannot be replayed from an empty database. The first revision
+  (`a2a650a06036`) alters `api_keys`, which no migration creates, so immiro's
+  "upgrade head on empty DB" check cannot work here. The fix is a baseline migration; that
+  needs a `stamp` on the production database and has not been done.
+- There is no `pytest` step because the repo has no tests. Add one to `backend-verify` when
+  the first test lands.
+- `init_db()` is not called by the app. `alembic check` is the only thing keeping models and
+  migrations in sync, which is why it is a gate.
+
+## 6. What each deploy does (target)
+
+1. `ci` job: `uses: ./.github/workflows/ci.yml`.
+2. `build-push`: build backend and web, push `:main` and `:sha-<commit>`.
+3. `deploy` (needs repo secrets `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`):
+   ```bash
+   cd /home/ojogu/projects/flume
+   export BACKEND_TAG=sha-<commit> WEB_TAG=sha-<commit>
+   docker compose -p flume_prod -f compose.prod.yaml pull
+   # backend waits for the one-shot `migrate` service (alembic upgrade head)
+   docker compose -p flume_prod -f compose.prod.yaml up -d --no-build backend
+   curl -sf http://127.0.0.1:5001/health/ready   # retries 60s, fails the job if down
+   # workers run the same image; restart them only after the migration applied
+   docker compose -p flume_prod -f compose.prod.yaml up -d --no-build worker beat flower frontend
+   ```
+
+**Health gate.** The deploy polls `/health/ready`, not `/health`.
+
+- `/health` (liveness): the process answers. Touches nothing.
+- `/health/ready` (readiness): checks the database, Redis, the Celery broker (RabbitMQ) and
+  that the database schema is at the code's head migration. Returns `503` if any fail.
+  R2 is reported but never causes a `503`.
+
+Because readiness checks the migration head, a deploy whose `migrate` step failed or has not
+finished cannot pass the gate. Both endpoints sit at the app root (`/health`), not under
+`/v1`, so Nginx does not expose them publicly today.
+
+## 7. Rollback (no rebuild)
+
+```bash
+BACKEND_TAG=sha-<previous-commit> docker compose -p flume_prod -f compose.prod.yaml up -d backend worker beat flower
+WEB_TAG=sha-<previous-commit> docker compose -p flume_prod -f compose.prod.yaml up -d frontend
+```
+
+Find SHAs in the repo's Actions run history. Rolling back does not undo a migration; if
+the bad deploy ran one, downgrade by hand first (`alembic downgrade <revision>`).
+
+## 8. Secrets inventory
+
+- GitHub repo secrets (Settings, Secrets and variables, Actions): `VPS_HOST`
+  (`62.171.156.198`), `VPS_USER`, `VPS_SSH_KEY`. Immiro's deploy key `~/.ssh/immiro_deploy`
+  can be reused, with its public key already in the VPS `authorized_keys`.
+- VPS files: `~/.docker/config.json` (GHCR token, section 3).
+- `backend/.env` is never committed. Provider secrets live only there.
+- A PAT used to push `.github/workflows/*` needs the `workflow` scope.
+
+**Part B: Quick reference**
+
+## 9. Cheat sheet
+
+```bash
+make deploy                         # today's manual deploy: stop, rebuild all, start
+make logs/backend                   # tail backend logs
+make migrate-up                     # alembic upgrade head
+curl -s http://127.0.0.1:5001/health         # alive? -> {"status":"ok"}
+curl -s http://127.0.0.1:5001/health/ready   # ready? 200 with per-check results, 503 if not
+docker compose -p flume_prod -f compose.prod.yaml config   # dry-render the prod stack
+```
+
+## 10. Troubleshooting (symptom, cause, fix)
+
+- Deploy red at `pull`: VPS not logged in to GHCR (section 3), or the tag is not the full
+  `sha-` + 40-character commit.
+- Deploy red at the health check: read `/health/ready` for the failing check. A schema
+  failure means `migrate` did not reach head; check `docker compose ... logs migrate`.
+- `alembic upgrade head` fails with "multiple heads": two migrations share a parent. Add a
+  merge revision (`alembic merge heads`). CI catches this on the PR.
+- CI red at "Models match migrations": a model changed without a migration. Run
+  `make migrate-gen MESSAGE='...'`, review the file, commit it.
+- Push rejected with "workflow scope": the PAT lacks the `workflow` permission (section 8).
+
+## 11. Gotchas
+
+1. Do not remove the `# noqa` or ruff ignores for `F821`/`F403` in the model modules: they are
+   SQLAlchemy string forward references and a side-effect import, not mistakes.
+2. `init_db()` is a helper only. Do not rely on it to create or change production tables.
+3. The web image bakes `VITE_*` values at build time, so a changed API URL needs a rebuild.
+4. `yt-dlp` is installed unpinned in the backend image to track extractor fixes, so two
+   builds of the same commit can behave differently.

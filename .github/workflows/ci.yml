@@ -85,10 +85,10 @@ jobs:
           echo "alembic heads: $heads"
           test "$heads" = "1"
 
-      # Flume builds a fresh database with create_all() at app startup (init_db), and
-      # the migration chain cannot be replayed from empty (its first revision alters a
-      # table no migration creates). So: build the schema from the models, mark it as
-      # up to date, then fail if the models have changes no migration covers.
+      # The migration chain cannot be replayed from empty: its first revision alters a
+      # table no migration creates. So build the schema straight from the models
+      # (init_db -> create_all), mark it as up to date, then fail if the models have
+      # changes no migration covers.
       - name: Models build the schema on an empty database
         run: uv run --no-sync python -c "import asyncio; from src.utils.db import init_db; asyncio.run(init_db())"
 
