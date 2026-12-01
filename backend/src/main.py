@@ -1,9 +1,11 @@
+import asyncio
 import json
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from scalar_fastapi import get_scalar_api_reference
 from sqlalchemy import inspect as sa_inspect
 
@@ -20,6 +22,7 @@ from src.public.route.uploads import upload_route
 from src.public.route.utils import utils_route
 from src.public.route.web import web_route
 from src.public.route.webhooks import webhook_route
+from src.utils import health
 from src.utils.config import Settings
 from src.utils.db import engine
 from src.utils.exception import register_error_handlers
@@ -123,7 +126,11 @@ async def life_span(app: FastAPI):
         logger.info(f"Tables created: {tables}")
 
     export_openapi_spec()
+
+    # Slow first-time health work runs in the background; startup doesn't wait.
+    warm_up_task = asyncio.create_task(health.warm_up())
     yield
+    warm_up_task.cancel()
 
 
 # ── Root app ──────────────────────────────────────────────────────────────────
@@ -146,6 +153,21 @@ app.add_middleware(
 app.add_middleware(RequestContextMiddleware)
 
 setup_telemetry()
+
+# ── Health ────────────────────────────────────────────────────────────────────
+# Liveness: process is up. Restart the container if this fails.
+# Readiness: dependencies are usable. Stop routing traffic if this fails.
+
+@app.get("/health", include_in_schema=False)
+async def liveness():
+    return {"status": "ok"}
+
+
+@app.get("/health/ready", include_in_schema=False)
+async def readiness():
+    healthy, results = await health.run_readiness()
+    return JSONResponse(results, status_code=200 if healthy else 503)
+
 
 app.mount("/v1", public_api)
 app.mount("/internal", internal_api)

@@ -39,6 +39,9 @@ COPY --from=builder /usr/local/bin /usr/local/bin
 # App source.
 COPY --from=builder /app/src ./src
 COPY --from=builder /app/celery_app ./celery_app
+# Readiness check reads the expected migration head from these.
+COPY --from=builder /app/alembic.ini ./alembic.ini
+COPY --from=builder /app/migrations ./migrations
 
 
 
