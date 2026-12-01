@@ -143,9 +143,20 @@ the bad deploy ran one, downgrade by hand first (`alembic downgrade <revision>`)
 
 ## 8. Secrets inventory
 
-- GitHub repo secrets (Settings, Secrets and variables, Actions): `VPS_HOST`
-  (`62.171.156.198`), `VPS_USER`, `VPS_SSH_KEY`. Immiro's deploy key `~/.ssh/immiro_deploy`
-  can be reused, with its public key already in the VPS `authorized_keys`.
+GitHub repo secrets (Settings, Secrets and variables, Actions). GitHub never shows a
+secret's value again after it is saved, so this table is the record of what each one holds:
+
+| Secret        | Value / where it comes from                                                  | Used by                   |
+| ------------- | ---------------------------------------------------------------------------- | ------------------------- |
+| `VPS_HOST`    | `62.171.156.198`                                                             | `deploy` job (SSH target) |
+| `VPS_USER`    | `ojogu`                                                                      | `deploy` job (SSH login)  |
+| `VPS_SSH_KEY` | Full private key from `~/.ssh/immiro_deploy` on the VPS (ED25519, comment `immiro-ci`, fingerprint `SHA256:N2m7xOiQEJe302QRQzAvF2e9DOAVC9WCBQRk3GXlW2Y`), including the `BEGIN`/`END` lines | `deploy` job (SSH auth)   |
+
+The key is shared with immiro. Its public half is already in the VPS `authorized_keys`, so
+nothing changes on the server. To re-set it: `cat ~/.ssh/immiro_deploy` and paste the whole
+output. Rotating the key means updating both repos.
+
+Other items:
 - VPS files: `~/.docker/config.json` (GHCR token, section 3).
 - `backend/.env` is never committed. Provider secrets live only there.
 - A PAT used to push `.github/workflows/*` needs the `workflow` scope.
