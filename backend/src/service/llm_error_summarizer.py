@@ -4,13 +4,14 @@
 #   2. Heuristic parser (fallback) — recognizes common FFmpeg stderr patterns when the LLM is unavailable or its request fails.
 
 
+import hashlib
+import json
+import re
+
 from src.schema.processor import ProcessError
 from src.service.llm import summarize_with_llm
 from src.utils.log import get_logger
 from src.utils.redis import get_redis_sync
-import hashlib
-import re
-import json
 
 logger = get_logger(__name__)
 

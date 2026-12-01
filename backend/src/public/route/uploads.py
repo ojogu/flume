@@ -29,16 +29,19 @@ async def presign_upload(
     upload_service: UploadService = Depends(get_upload_service),
 ):
     # Session key file size limit: 100 MB
-    if api_key.key_prefix.startswith(f"{WEB_SESSION_KEY_PREFIX}_"):
-        if body.file_size and body.file_size > WEB_SESSION_MAX_UPLOAD_BYTES:
-            return JSONResponse(
-                content={
-                    "status": "error",
-                    "message": f"File too large for anonymous upload. Maximum is 100 MB.",
-                    "error_code": "file_too_large",
-                },
-                status_code=413,
-            )
+    if (
+        api_key.key_prefix.startswith(f"{WEB_SESSION_KEY_PREFIX}_")
+        and body.file_size
+        and body.file_size > WEB_SESSION_MAX_UPLOAD_BYTES
+    ):
+        return JSONResponse(
+            content={
+                "status": "error",
+                "message": "File too large for anonymous upload. Maximum is 100 MB.",
+                "error_code": "file_too_large",
+            },
+            status_code=413,
+        )
     result = await upload_service.create_presigned_upload(
         api_key_id=api_key.id,
         original_filename=body.original_filename,

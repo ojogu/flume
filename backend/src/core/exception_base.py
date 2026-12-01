@@ -2,7 +2,7 @@
 
 
 class BaseExceptionClass(Exception):
-    def __init__(self, message: str = None):
+    def __init__(self, message: str | None = None):
         self.message = message
         if message is not None:
             super().__init__(message)
@@ -67,7 +67,7 @@ class NotActive(BaseExceptionClass):
 class ExternalAPIError(Exception):
     """Raised when external API returns an error status"""
 
-    def __init__(self, message: str, status_code: int = None):
+    def __init__(self, message: str, status_code: int | None = None):
         self.status_code = status_code
         super().__init__(message)
 

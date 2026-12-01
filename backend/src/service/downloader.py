@@ -207,8 +207,8 @@ def _raw_to_extracted_info(raw: dict) -> _ExtractedInfo:
         fps=raw.get("fps"),
         video_codec=raw.get("vcodec"),
         audio_codec=raw.get("acodec"),
-        video_bitrate=int(round(raw["vbr"])) if raw.get("vbr") else None,
-        audio_bitrate=int(round(raw["abr"])) if raw.get("abr") else None,
+        video_bitrate=round(raw["vbr"]) if raw.get("vbr") else None,
+        audio_bitrate=round(raw["abr"]) if raw.get("abr") else None,
         ext=raw.get("ext"),
     )
 

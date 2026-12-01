@@ -3,7 +3,7 @@ import os
 from fastapi import Request
 from fastapi.responses import RedirectResponse
 from google.auth.transport import requests
-from google.auth.transport.requests import Request
+from google.auth.transport.requests import Request as GoogleRequest
 from google.oauth2 import id_token
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import Flow
@@ -128,7 +128,7 @@ class GoogleAuthService:
             scopes=scopes,
         )
         if creds.expired and creds.refresh_token:
-            creds.refresh(Request())
+            creds.refresh(GoogleRequest())
         return creds
 
 
