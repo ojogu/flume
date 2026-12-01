@@ -149,6 +149,45 @@ Because readiness checks the migration head, a deploy whose `migrate` step faile
 finished cannot pass the gate. Both endpoints sit at the app root (`/health`), not under
 `/v1`, so Nginx does not expose them publicly today.
 
+**Health endpoint details** (code: `backend/src/utils/health.py`, routes in `backend/src/main.py`).
+
+Keep the two separate. Liveness failing means "restart the container"; readiness failing means
+"stop sending traffic, but do not restart". If a database blip failed liveness too, the
+orchestrator would restart healthy containers and make the outage worse. So point any restart
+policy at `/health` and any traffic gate (the deploy script, a load balancer) at `/health/ready`.
+
+`/health/ready` runs all checks in parallel, each with a 2 second timeout, and returns `200`
+if the critical ones pass or `503` if any fail. The body shows each check:
+
+```json
+{"db": "ok", "redis": "ok", "broker": "fail", "migrations": "ok", "r2": "ok"}
+```
+
+| Check | What it does | Gates the `503`? |
+| --- | --- | --- |
+| `db` | `SELECT 1` | Yes |
+| `redis` | `PING` | Yes |
+| `broker` | Opens a connection to RabbitMQ (the Celery broker). If it is down, queued jobs do not run | Yes |
+| `migrations` | `alembic_version` in the database equals the head revision of the migration files in the image | Yes |
+| `r2` | `head_bucket` on the R2 bucket. Shows `skipped` if R2 is not configured | No, report only |
+
+Values other than `ok` are `fail`, `fail: timeout`, `fail: warming up` (migration head not
+loaded yet) or `fail: database not stamped` / `fail: schema is not at head`. The real error
+is in the backend logs, not in the response.
+
+Deliberately not checked: Azure OCR, Voyage, OpenRouter. A third-party blip would take the app
+out of rotation, and probing them costs money. Monitor them separately.
+
+**Startup warm-up.** Parsing the migration files and building the first R2 connection are slow
+and blocking. `warm_up()` does both once, in a background thread, started from the lifespan in
+`main.py`, so the server starts immediately and no request pays for them. Until it finishes
+(normally well under a second), `migrations` reports `fail: warming up`.
+
+**The image must contain the migrations.** The backend `Dockerfile` copies `alembic.ini` and
+`migrations/` into the runtime image so the app can read the expected head. If those `COPY`
+lines are removed, `migrations` fails on every deploy. A new migration needs a new image, as
+any code change does; the expected head always comes from the same build as the code.
+
 ## 7. Rollback (no rebuild)
 
 ```bash
@@ -198,6 +237,11 @@ docker compose -p flume_prod -f .deploy/compose.prod.yaml config   # dry-render 
   `sha-` + 40-character commit.
 - Deploy red at the health check: read `/health/ready` for the failing check. A schema
   failure means `migrate` did not reach head; check `docker compose ... logs migrate`.
+- `/health/ready` shows `"migrations": "fail: database not stamped"`: the database has no
+  `alembic_version` row (it was built from the models, not migrated). Run
+  `alembic stamp head` once, after confirming the schema really matches.
+- `/health/ready` shows `"broker": "fail"` while Redis is fine: the Celery broker is RabbitMQ
+  (the `queue` container), not Redis. Check `docker compose ... ps queue` and `CELERY_BROKER_URL`.
 - `alembic upgrade head` fails with "multiple heads": two migrations share a parent. Add a
   merge revision (`alembic merge heads`). CI catches this on the PR.
 - CI red at "Models match migrations": a model changed without a migration. Run
