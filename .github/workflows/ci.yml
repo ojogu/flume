@@ -1,0 +1,118 @@
+# Checks for backend + web. Runs on every PR to main, and is reused by deploy.yml
+# (workflow_call) so a push to main is verified by exactly the same jobs before it ships.
+
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_call:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend-lint:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+
+      - run: uv sync --frozen --group dev --no-install-project
+
+      - run: uv run --no-sync ruff check src/ celery_app/
+
+  # Exactly one alembic head, and no model change is missing its migration. There is no
+  # pytest step yet: the repo has no tests. Add one here when the first test lands.
+  backend-verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: flume
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: flume_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U flume -d flume_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    # Dummy values for every required Config field. Nothing here reaches a real service.
+    env:
+      DATABASE_URL: postgresql+asyncpg://flume:ci@localhost:5432/flume_ci
+      REDIS_URL: redis://localhost:6379
+      JWT_SECRET_KEY: ci-secret
+      JWT_ALGO: HS256
+      ACCESS_TOKEN_EXPIRY: "15"
+      REFRESH_TOKEN_EXPIRY: "7"
+      FRONTEND_URL: http://localhost:5174
+      API_URL: http://localhost:5001
+      CELERY_BEAT_INTERVAL: "60"
+      ENCRYPTION_KEY: ci-encryption-key
+      CELERY_BROKER_URL: amqp://guest:guest@localhost:5672//
+      CELERY_RESULT_BACKEND: redis://localhost:6379/1
+      TELEGRAM_KEY: ci
+      CLIENT_ID: ci
+      CLIENT_SECRET: ci
+      REDIRECT_URL: http://localhost:5001/callback
+      RESEND_KEY: ci
+      RESEND_MAIL: ci@example.com
+      API_KEY_PREFIX: ci
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+
+      - run: uv sync --frozen --group dev --no-install-project
+
+      - name: Exactly one alembic head
+        run: |
+          heads=$(uv run --no-sync alembic heads | grep -c "(head)")
+          echo "alembic heads: $heads"
+          test "$heads" = "1"
+
+      # The migration chain cannot be replayed from empty: its first revision alters a
+      # table no migration creates. So build the schema straight from the models
+      # (init_db -> create_all), mark it as up to date, then fail if the models have
+      # changes no migration covers.
+      - name: Models build the schema on an empty database
+        run: uv run --no-sync python -c "import asyncio; from src.utils.db import init_db; asyncio.run(init_db())"
+
+      - name: Stamp head
+        run: uv run --no-sync alembic stamp head
+
+      - name: Models match migrations
+        run: uv run --no-sync alembic check
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      # Same flag as web/Dockerfile.
+      - run: npm ci --legacy-peer-deps
+
+      - run: npm run build

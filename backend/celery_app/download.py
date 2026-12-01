@@ -14,14 +14,14 @@ import time
 import uuid
 from pathlib import Path
 
+import yt_dlp
+
 from celery_app.celery import bg_task
 from celery_app.utils import run_async_in_sync
 from src.model.event import EventType
 from src.model.job import JobStatus, StepStatus
 from src.schema.download import DownloadResult, _ExtractedInfo, _FormatPreference
 from src.service.cancel import JobCancelled, is_cancel_requested, make_cancel_hook
-import yt_dlp
-
 from src.service.downloader import (
     _build_ydl_opts,
     _is_client_blocked,
@@ -303,12 +303,14 @@ async def _download_upload_source(job, workspace: Path) -> "DownloadResult":
     ext = guess_container(job.source_uri)
     local_path = str(workspace / f"input.{ext}")
 
-    async with get_http_client(timeout=300.0) as client:
-        async with client.stream("GET", presigned_url) as response:
-            response.raise_for_status()
-            with open(local_path, "wb") as f:
-                async for chunk in response.aiter_bytes():
-                    f.write(chunk)
+    async with (
+        get_http_client(timeout=300.0) as client,
+        client.stream("GET", presigned_url) as response,
+    ):
+        response.raise_for_status()
+        with open(local_path, "wb") as f:
+            async for chunk in response.aiter_bytes():
+                f.write(chunk)
 
     assert_size_under_limit(local_path)
 
@@ -344,12 +346,14 @@ async def _download_r2_object(object_key: str, workspace: Path, filename: str) -
     presigned_url = await storage.generate_presigned_download_url(object_key)
     local_path = str(workspace / filename)
 
-    async with get_http_client(timeout=300.0) as client:
-        async with client.stream("GET", presigned_url) as response:
-            response.raise_for_status()
-            with open(local_path, "wb") as f:
-                async for chunk in response.aiter_bytes():
-                    f.write(chunk)
+    async with (
+        get_http_client(timeout=300.0) as client,
+        client.stream("GET", presigned_url) as response,
+    ):
+        response.raise_for_status()
+        with open(local_path, "wb") as f:
+            async for chunk in response.aiter_bytes():
+                f.write(chunk)
 
     assert_size_under_limit(local_path)
     logger.info(f"R2 download complete — {object_key} -> {local_path}")

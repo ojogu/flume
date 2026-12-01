@@ -1,6 +1,5 @@
 from pydantic import BaseModel, EmailStr, Field
 
-
 # ── Contact / support schemas ─────────────────────────────────────────────────
 # Request body for the public contact endpoint. No auth required — submissions
 # are emailed to the support inbox via the existing Celery email task.

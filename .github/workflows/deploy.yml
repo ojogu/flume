@@ -1,0 +1,95 @@
+# Prod pipeline: push to main -> ci.yml gate -> build + push GHCR -> SSH deploy to the VPS.
+# Image tags: :main (floating) + :sha-<full> (pinned, rollback target). See docs/deploy.md.
+
+name: Build + deploy
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: flume-prod-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # The same lint / migrations / web-build checks as on a PR. Nothing is built if this fails.
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  build-push:
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - image: ghcr.io/ojogu/flume-backend
+            context: ./backend
+            target: ""
+          - image: ghcr.io/ojogu/flume-web
+            context: ./web
+            target: prod
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          target: ${{ matrix.target }}
+          push: true
+          tags: |
+            ${{ matrix.image }}:main
+            ${{ matrix.image }}:sha-${{ github.sha }}
+
+  deploy:
+    needs: build-push
+    runs-on: ubuntu-latest
+    steps:
+      - uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: |
+            set -eo pipefail  # fail the job if pull/up/health fail (curl alone must not mask them)
+            REPO=/home/ojogu/projects/flume
+            cd "$REPO"
+            export BACKEND_TAG=sha-${{ github.sha }} WEB_TAG=sha-${{ github.sha }}
+
+            # The VPS checkout is also a working tree, so never `git pull` into it. Take the
+            # compose file for exactly this commit instead, into a gitignored folder.
+            git fetch -q origin main
+            mkdir -p "$REPO/.deploy"
+            git show ${{ github.sha }}:compose.prod.yaml > "$REPO/.deploy/compose.prod.yaml"
+            DC="docker compose --project-directory $REPO -p flume_prod -f $REPO/.deploy/compose.prod.yaml"
+
+            $DC pull
+
+            # Cutover from the dev-compose app containers, which hold the same host ports.
+            # A no-op once they are gone. cache, queue, otel, grafana and docs are untouched.
+            docker rm -f flume-backend-1 flume-worker-1 flume-beat-1 flume-flower-1 flume-frontend-1 2>/dev/null || true
+
+            # Starting backend runs the one-shot `migrate` service first and waits for it.
+            # --no-build: run the pulled SHA, never rebuild from the tree.
+            $DC up -d --no-build backend
+
+            # Readiness (db, redis, broker, schema at head), not just liveness.
+            for i in $(seq 1 30); do
+              curl -sf http://127.0.0.1:5001/health/ready > /dev/null && break
+              sleep 2
+            done
+            curl -sf http://127.0.0.1:5001/health/ready || { $DC logs --tail 60 migrate backend; exit 1; }
+
+            # Workers run the same image; restart them only after the migration applied.
+            $DC up -d --no-build worker beat flower frontend

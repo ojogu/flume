@@ -29,7 +29,6 @@ from src.utils.log import get_logger
 from src.utils.resolution import (
     DEFAULT_PRESET,
     derive_aspect_ratio,
-    derive_orientation,
     ensure_even,
     get_dimensions,
 )
@@ -945,7 +944,7 @@ class ProcessorService:
             input_path = str(workspace / "join_clips.json")
 
         try:
-            with open(input_path, "r") as f:
+            with open(input_path) as f:
                 clip_paths = json.load(f)
         except Exception as exc:
             logger.exception(f"[{operation}] job={job_id} failed to read clip paths from {input_path}")

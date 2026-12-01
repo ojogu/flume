@@ -51,7 +51,18 @@ line-length = 88
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
-ignore = ["E501", "B008"]
+ignore = [
+    "E501",
+    "B008",   # FastAPI Depends() in defaults
+    "B904",   # exceptions are deliberately translated to API errors without chaining
+    "RUF012", # Celery/config class attributes are never mutated
+]
+
+[tool.ruff.lint.per-file-ignores]
+# SQLAlchemy relationship() forward references are string annotations
+"src/model/*.py" = ["F821"]
+# models are imported for their side effect of registering on Base.metadata
+"src/utils/db.py" = ["F403"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["src"]

@@ -124,7 +124,7 @@ class UserService:
             select(MagicLinkToken).where(
                 and_(
                     MagicLinkToken.token == token,
-                    MagicLinkToken.used == False,
+                    MagicLinkToken.used == False,  # noqa: E712 - SQL comparison
                     MagicLinkToken.expires_at > datetime.datetime.now(datetime.timezone.utc)
                 )
             )
