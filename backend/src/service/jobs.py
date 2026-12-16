@@ -23,6 +23,13 @@ from src.utils.title import sanitize_title_for_filename
 logger = get_logger(__name__)
 
 
+def api_key_label(api_key_name: str | None, origin: str) -> str | None:
+    """Key name shown in the dashboard. Web jobs may have no API key, so they show "web"."""
+    if api_key_name:
+        return api_key_name
+    return "web" if origin == JobOrigin.WEB.value else None
+
+
 class JobService:
     def __init__(self, db: AsyncSession):
         self.db = db
@@ -72,6 +79,8 @@ class JobService:
         self, job_id: uuid.UUID, api_key_id: uuid.UUID
     ) -> Job | None:
         """Fetch a single job with steps, scoped by API key ownership."""
+        if api_key_id is None:
+            return None  # `== None` would become IS NULL and match any key-less job
         result = await self.db.execute(
             select(Job)
             .options(selectinload(Job.job_steps))
@@ -439,7 +448,7 @@ class JobService:
         api_key_result = await self.db.execute(
             select(ApiKey.name).where(ApiKey.id == job.api_key_id)
         )
-        api_key_name = api_key_result.scalar_one_or_none()
+        api_key_name = api_key_label(api_key_result.scalar_one_or_none(), job.origin)
 
         steps_result = await self.db.execute(
             select(JobStep).where(JobStep.job_id == job_id).order_by(JobStep.step_index)
@@ -545,8 +554,9 @@ class JobService:
         if job.parent_job_id and job_id in cancelled_ids:
             await self.notify_child_complete(job_id)
 
-        api_key_name = await self.db.scalar(
-            select(ApiKey.name).where(ApiKey.id == job.api_key_id)
+        api_key_name = api_key_label(
+            await self.db.scalar(select(ApiKey.name).where(ApiKey.id == job.api_key_id)),
+            job.origin,
         )
         steps_result = await self.db.execute(
             select(JobStep).where(JobStep.job_id == job_id).order_by(JobStep.step_index)
@@ -804,12 +814,19 @@ class JobService:
             NotFoundError: If the job or a completed step is not found.
             BadRequest: If the job has no completed steps or is not in a terminal state.
         """
-        from src.model.job import JobStatus
-        from src.service.storage import storage
-
         job = await self.get_job_detail(job_id, api_key_id)
         if not job:
             raise NotFoundError("Job not found")
+        return await self.download_url_for_job(job)
+
+    async def download_url_for_job(self, job: Job) -> str:
+        """Presigned download URL for a job the caller has already authorised.
+
+        The job must be loaded with its steps (``get_job_detail`` or
+        ``get_job_detail_by_user``). Same rules as ``generate_download_url``.
+        """
+        from src.model.job import JobStatus
+        from src.service.storage import build_output_key, storage
 
         has_children = await self.db.scalar(
             select(func.count(Job.id)).where(Job.parent_job_id == job.id)
@@ -839,9 +856,6 @@ class JobService:
             raise NotFoundError(f"Step {last_step.step_index} has no output artifact")
 
         container = artifact.get("file", {}).get("container", "mp4")
-        api_key_short = str(job.api_key_id).split("-")[0]
-        job_short = str(job.id).split("-")[0]
-
         title = job.source_metadata.get("source", {}).get("title") if job.source_metadata else None
         sanitized = sanitize_title_for_filename(title)
 
@@ -850,6 +864,6 @@ class JobService:
         else:
             filename = sanitized if sanitized else f"step_{last_step.step_index}_output"
 
-        object_key = f"outputs/{api_key_short}/{job_short}/{filename}.{container}"
+        object_key = build_output_key(job, filename, container)
 
         return await storage.generate_presigned_download_url(object_key)

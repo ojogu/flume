@@ -21,7 +21,7 @@ from src.model.job import Job, JobStatus, JobStep, StepStatus
 from src.schema.processor import ProcessResult
 from src.service.events import EventService
 from src.service.jobs import JobService
-from src.service.storage import storage
+from src.service.storage import build_output_key, storage
 from src.utils.log import get_logger
 from src.utils.title import sanitize_title_for_filename
 
@@ -246,12 +246,10 @@ async def _handle_success(
             return
         from src.utils.config import config
         ext = Path(result.output_path).suffix.lstrip(".") or "mp4"
-        api_key_short = str(job.api_key_id).split("-")[0]
-        job_short = str(job_uuid).split("-")[0]
         title = job.source_metadata.get("source", {}).get("title") if job.source_metadata else None
         sanitized = sanitize_title_for_filename(title)
         filename = sanitized if sanitized else f"step_{step_index}_output"
-        object_key = f"outputs/{api_key_short}/{job_short}/{filename}.{ext}"
+        object_key = build_output_key(job, filename, ext)
         await storage.upload_file(result.output_path, object_key)
         storage._delete_workspace(job_uuid)
         result.artifact.output_url = (

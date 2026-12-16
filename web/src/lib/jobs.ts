@@ -22,7 +22,7 @@ export interface JobStep {
 
 export interface Job {
   id: string
-  api_key_id: string
+  api_key_id: string | null
   api_key_name?: string | null
   status: JobStatus
   source_uri: string
