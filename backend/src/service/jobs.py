@@ -93,17 +93,13 @@ class JobService:
         per_page: int = 20,
         top_level: bool = False,
     ) -> tuple[list[Job], int]:
-        """Paginated job listing for all API keys belonging to a user.
+        """Paginated job listing for a user.
 
         Optional ``api_key_id`` filter narrows to a single key.
         ``top_level`` hides playlist children (they are listed inside their parent).
         Returns ``(jobs, total_count)`` ordered by creation time descending.
         """
-        base = (
-            select(Job)
-            .join(ApiKey, Job.api_key_id == ApiKey.id)
-            .where(ApiKey.user_id == user_id)
-        )
+        base = select(Job).where(Job.user_id == user_id)
 
         if api_key_id:
             base = base.where(Job.api_key_id == api_key_id)
@@ -135,15 +131,11 @@ class JobService:
         origin: str | None = None,
         top_level: bool = False,
     ) -> dict:
-        """Return job counts grouped by status for all API keys belonging to a user.
+        """Return job counts grouped by status for a user.
 
         ``top_level`` excludes playlist children so counts match the top-level list.
         """
-        base = (
-            select(Job.status, func.count(Job.id))
-            .join(ApiKey, Job.api_key_id == ApiKey.id)
-            .where(ApiKey.user_id == user_id)
-        )
+        base = select(Job.status, func.count(Job.id)).where(Job.user_id == user_id)
 
         if api_key_id:
             base = base.where(Job.api_key_id == api_key_id)
@@ -170,9 +162,8 @@ class JobService:
         result = await self.db.execute(
             select(Job)
             .options(selectinload(Job.job_steps))
-            .join(ApiKey, Job.api_key_id == ApiKey.id)
             .where(Job.id == job_id)
-            .where(ApiKey.user_id == user_id)
+            .where(Job.user_id == user_id)
         )
         return result.scalar_one_or_none()
 
@@ -211,14 +202,13 @@ class JobService:
         page: int = 1,
         per_page: int = 20,
     ) -> tuple[list[Job], int]:
-        """Paginated children of a playlist parent, scoped to the user's API keys.
+        """Paginated children of a playlist parent, scoped to the user.
 
         Ordered by ``playlist_entry_index`` ascending. Returns ``(jobs, total)``.
         """
         base = (
             select(Job)
-            .join(ApiKey, Job.api_key_id == ApiKey.id)
-            .where(ApiKey.user_id == user_id)
+            .where(Job.user_id == user_id)
             .where(Job.parent_job_id == parent_id)
         )
         total = await self.db.scalar(select(func.count()).select_from(base.subquery()))
