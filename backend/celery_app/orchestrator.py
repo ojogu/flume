@@ -18,6 +18,7 @@ from src.model.job import Job, JobStatus
 from src.service.downloader import (
     build_playlist_source_meta,
     build_source_meta,
+    classify_download_error,
     extract_info,
 )
 from src.service.jobs import JobService
@@ -181,8 +182,9 @@ async def _process_job_async(job_id: str):
                 return
             logger.error(f"Orchestration failed for job {job_id}: {e}")
             logger.exception(f"Orchestration failed for job {job_id}")
+            user_error = classify_download_error(e) or "Processing failed"
             await job_service.update_status(
-                job.id, JobStatus.FAILED, error="Processing failed"
+                job.id, JobStatus.FAILED, error=user_error
             )
             await event_service.emit(
                 event_type=EventType.JOB_FAILED,
@@ -190,7 +192,7 @@ async def _process_job_async(job_id: str):
                 data={
                     "job_id": str(job.id),
                     "status": JobStatus.FAILED.value,
-                    "error": "Processing failed",
+                    "error": user_error,
                 },
                 api_key_id=job.api_key_id,
             )

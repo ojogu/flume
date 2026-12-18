@@ -42,6 +42,8 @@ class Config(BaseSettings):
 
     # optional cookies file for yt-dlp (authenticated downloads — private content, age-restricted, etc.)
     ytdlp_cookie_file: str = "/app/cookies/cookies.txt"
+    # separate session for TikTok links (keeps its cookie jar apart from YouTube's)
+    ytdlp_tiktok_cookie_file: str = "/app/cookies/tiktok.txt"
 
     # optional proxy URL for yt-dlp downloads
     yt_proxy_url: str | None = None
