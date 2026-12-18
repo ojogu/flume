@@ -47,10 +47,18 @@ class StepStatus(str, enum.Enum):
 
 class Job(BaseModel):
     """Persisted job record — created on POST /job, tracks lifecycle from pending through complete/failed."""
-    api_key_id: Mapped[uuid.UUID] = sa.Column(
+    # Null for signed-in web jobs, which are owned by user_id alone.
+    api_key_id: Mapped[uuid.UUID | None] = sa.Column(
         sa.UUID,
         sa.ForeignKey("api_keys.id", ondelete="CASCADE"),
-        nullable=False,
+        nullable=True,
+    )
+    # Direct owner. Empty on rows created before the backfill runs.
+    user_id: Mapped[uuid.UUID | None] = sa.Column(
+        sa.UUID,
+        sa.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
     )
     status: Mapped[str] = sa.Column(
         sa.String,
@@ -92,7 +100,7 @@ class Job(BaseModel):
         index=True,
     )
 
-    api_key: Mapped["ApiKey"] = relationship("ApiKey", back_populates="jobs")
+    api_key: Mapped["ApiKey | None"] = relationship("ApiKey", back_populates="jobs")
     job_steps: Mapped[list["JobStep"]] = relationship("JobStep", back_populates="job")
     # child jobs (playlist fan-out); parent side of the self-referential relationship
     children: Mapped[list["Job"]] = relationship("Job", backref="parent", remote_side="Job.id")
