@@ -44,6 +44,7 @@ async def presign_upload(
         )
     result = await upload_service.create_presigned_upload(
         api_key_id=api_key.id,
+        user_id=api_key.user_id,
         original_filename=body.original_filename,
         content_type=body.content_type,
         file_size=body.file_size,

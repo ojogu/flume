@@ -231,7 +231,8 @@ class JobService:
 
     async def create_job(
         self,
-        api_key_id: uuid.UUID,
+        api_key_id: uuid.UUID | None,
+        user_id: uuid.UUID,
         source_uri: str | None,
         source_type: str,
         pipeline_spec: list[dict] | None = None,
@@ -240,9 +241,15 @@ class JobService:
         selection: dict | None = None,
         origin: str = JobOrigin.API.value,
     ) -> Job:
-        """Create a job in pending state with the validated pipeline spec."""
+        """Create a job in pending state with the validated pipeline spec.
+
+        ``user_id`` is the owner. It is written alongside ``api_key_id`` so
+        dashboard queries can filter on the user without joining api_keys.
+        ``api_key_id`` is None for signed-in web jobs, which have no API key.
+        """
         job = Job(
             api_key_id=api_key_id,
+            user_id=user_id,
             source_uri=source_uri,
             source_type=source_type,
             status=JobStatus.PENDING.value,
@@ -670,6 +677,7 @@ class JobService:
             for entry_index, (url, meta) in enumerate(entry_metas, start=1):
                 child = Job(
                     api_key_id=parent_job.api_key_id,
+                    user_id=parent_job.user_id,
                     source_uri=url,
                     source_type=parent_job.source_type,
                     status=JobStatus.PENDING.value,

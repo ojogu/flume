@@ -24,6 +24,7 @@ class UploadService:
     async def create_presigned_upload(
         self,
         api_key_id: uuid.UUID,
+        user_id: uuid.UUID,
         original_filename: str,
         content_type: str,
         file_size: int | None = None,
@@ -40,7 +41,8 @@ class UploadService:
         upload = Upload(
             id=upload_id,
             api_key_id=api_key_id,
-            uri=object_key,                          # stores the R2 object key
+            user_id=user_id,
+            uri=object_key,                         # stores the R2 object key
             status=UploadStatus.PENDING.value,
             original_filename=original_filename,
             file_size=file_size,

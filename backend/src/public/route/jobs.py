@@ -167,6 +167,7 @@ async def create_job(
     selection = source.selection.model_dump() if source.selection else None
     job = await job_service.create_job(
         api_key_id=api_key.id,
+        user_id=api_key.user_id,
         source_uri=source_uri,
         source_type=source.type.value,
         pipeline_spec=spec,
