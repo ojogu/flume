@@ -121,7 +121,7 @@ export async function submitJobAuth(payload: CreateJobPayload): Promise<JobRespo
 }
 
 // ── Auth-aware fetchers for the web flow ─────────────────────────────────────
-// Authenticated users' jobs live under their personal 'web' API key, invisible
+// Authenticated users' jobs belong to their account (no API key), invisible
 // to the anonymous session key — so polling and downloads must use the JWT
 // internal endpoints. Anonymous users stay on the public /v1 surface.
 
@@ -133,7 +133,7 @@ export async function getJobForWeb(apiKey: string | null, jobId: string): Promis
   try {
     return await getJob(apiKey!, jobId)
   } catch (e) {
-    // The job lives under a (possibly just logged-out) user's personal web key,
+    // The job belongs to a (possibly just logged-out) user's account,
     // invisible to the anonymous session key — so a 404/403 here means we can
     // never resolve it. Clear the job context and let the UI fall back to the
     // home form instead of polling forever.
