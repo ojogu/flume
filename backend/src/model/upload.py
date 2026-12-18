@@ -27,11 +27,11 @@ class Upload(BaseModel):
         sa.ForeignKey("api_keys.id", ondelete="CASCADE"),
         nullable=True,
     )
-    # Direct owner. Empty on rows created before the backfill runs.
-    user_id: Mapped[uuid.UUID | None] = sa.Column(
+    # Direct owner. Every upload has one.
+    user_id: Mapped[uuid.UUID] = sa.Column(
         sa.UUID,
         sa.ForeignKey("users.id", ondelete="CASCADE"),
-        nullable=True,
+        nullable=False,
         index=True,
     )
     uri: Mapped[str] = sa.Column(sa.Text, nullable=False)

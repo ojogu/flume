@@ -53,11 +53,11 @@ class Job(BaseModel):
         sa.ForeignKey("api_keys.id", ondelete="CASCADE"),
         nullable=True,
     )
-    # Direct owner. Empty on rows created before the backfill runs.
-    user_id: Mapped[uuid.UUID | None] = sa.Column(
+    # Direct owner. Every job has one.
+    user_id: Mapped[uuid.UUID] = sa.Column(
         sa.UUID,
         sa.ForeignKey("users.id", ondelete="CASCADE"),
-        nullable=True,
+        nullable=False,
         index=True,
     )
     status: Mapped[str] = sa.Column(
