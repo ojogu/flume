@@ -127,13 +127,56 @@ Written in code and not yet deployed unless noted.
 
 ---
 
+## Follow-up investigation: the second door (2026-12-18, after deploy)
+
+The new code (PR #11) is deployed. Question: why does `android_vr` return 403, and can it be a dependable backup? All tests used a 19-second, 0.6 MB video or format listings only; no large downloads.
+
+**Other clients, tried with real tiny downloads (proxy, cookies, PO tokens on):**
+
+| Client | Result |
+|---|---|
+| `web_embedded` | Works (629 KB) |
+| `android_vr` | `403 Forbidden` on the media fetch |
+| `mweb`, `tv`, `tv_simply`, `ios`, `android`, `android_creator`, `tv_embedded` | "Sign in to confirm you're not a bot" |
+| `web_creator` | "Please sign in" |
+| `web_music` | "Video unavailable" |
+
+`android_vr` without cookies or without the proxy hits the bot gate, so both are needed.
+
+**Why `android_vr` 403s:** yt-dlp prints "https formats require a GVS PO Token which was not provided". The token server is configured and running, but yt-dlp **does not ask it for an `android_vr` token** (even with `fetch_pot=always`), so the download link is refused.
+
+**A fix that worked in testing:** asking our own PO-token server for a token bound to the video ID (`POST /get_pot`) and passing it to yt-dlp as `po_token=android_vr.gvs+<token>`:
+- A real download of the short video **succeeded**, fetching separate video and audio streams and merging them.
+- Format listings for three longer videos (including both that failed on 12-12 and 12-13) now show **up to 2160p** over plain `https`, instead of 360p.
+
+**Token cost [observed]:** the token server answers in about 0.01-0.02 s, each call returns a different token, and the token expires about 6 hours after it is issued (`expiresAt`). So fetching one per download is cheap; it needs one extra local call per attempt, with no caching required.
+
+**Door status in production (as of 2026-12-18, after PR #11 and #12 deployed; no real job has run through the new code yet, so all of this comes from hand tests in the worker):**
+
+| Door | Role in deployed code | Status |
+|---|---|---|
+| `web_embedded` | First | Works in tests (19 s video). Only for videos that allow embedding. Partly hit by the same SABR change. |
+| `android_vr` | Second | **Fails** (403) because yt-dlp doesn't request its token. Would work with the manual token fix above (not in code). |
+| `web_safari` | Removed | Returns no formats (SABR-only). Failed the 12-12 and 12-13 jobs. |
+| `mweb`, `tv`, `tv_simply`, `ios`, `android`, `android_creator`, `tv_embedded` | Never in code | Tested: "sign in to confirm you're not a bot" |
+| `web_creator` | Never in code | Tested: "Please sign in" |
+| `web_music` | Never in code | Tested: "Video unavailable" |
+| `web` | Never in code | Tested: no formats |
+
+**Implemented and tested (branch `fix/android-vr-po-token`, not yet deployed):** `fetch_gvs_po_token()` in `downloader.py` asks the token server for a token per YouTube attempt and passes it to `android_vr`. If the server is down it logs a warning and carries on without a token. Tested in the worker against a 7-second video (size checked first, about 1-2 MB at 720p): **with the token, `android_vr` downloaded a 1280x720 file (1,093,590 bytes); with the token fetch disabled (the old behaviour), the same call failed with 403.** The order of the doors was not changed.
+
+**Not yet proven:** a real download at high resolution (only the 240p source was downloaded); how long a token stays valid and whether video-ID binding is always accepted; whether this keeps working as YouTube changes. It is a manual workaround for something yt-dlp normally does itself, so it should be monitored.
+
+---
+
 ## Action Items
 
 | Action | Owner | Priority | Status |
 |---|---|---|---|
 | Run an end-to-end download through `web_embedded` on a short public video, checking its length and size first | Ojogu | High | Done (works, 240p source) |
 | Test `web_embedded` on a video that really has 720p/1080p (short one, size checked) to confirm the quality claim | Ojogu | High | Open |
-| Find a dependable second door: `android_vr` 403s on the media fetch from this server | Ojogu | High | Open |
+| Make `android_vr` a dependable second door by passing it a PO token from our token server | Ojogu | High | Written and tested (720p download works); needs commit and deploy |
+| Decide whether `android_vr` (with token, up to 2160p listed) should become the first door, ahead of `web_embedded` | Ojogu | High | Open |
 | Commit and deploy the code changes, then restart the worker (it does not hot-reload) | Ojogu | High | Open |
 | Commit the `docker-compose.yml` pin | Ojogu | High | Open |
 | Test an embed-blocked and an age-restricted video to confirm the `android_vr` fallback holds | Ojogu | Medium | Open |
