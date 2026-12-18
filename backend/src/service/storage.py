@@ -37,6 +37,18 @@ def build_object_key(api_key_id: uuid.UUID, upload_id: uuid.UUID, filename: str)
     return f"uploads/{api_key_short}/{upload_short}/{filename}"
 
 
+def build_output_key(job, filename: str, ext: str) -> str:
+    """Build the R2 object key for a job's final output.
+
+    Pattern: outputs/{owner_8}/{job_8}/{filename}.{ext}
+    The owner is the API key when the job has one (so every existing path stays valid),
+    otherwise the user: signed-in web jobs have no API key.
+    """
+    owner_short = str(job.api_key_id or job.user_id).split("-")[0]
+    job_short = str(job.id).split("-")[0]
+    return f"outputs/{owner_short}/{job_short}/{filename}.{ext}"
+
+
 class R2Storage:
     """Thin wrapper around a boto3 S3 client configured for Cloudflare R2.
 

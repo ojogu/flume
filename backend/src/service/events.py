@@ -390,12 +390,14 @@ class EventService:
         event_type: EventType,
         resource_id: uuid.UUID,
         data: dict,
-        api_key_id: uuid.UUID,
+        api_key_id: uuid.UUID | None,
     ) -> list[WebhookDelivery]:
         """Find active subscriptions matching the event type, create pending deliveries, and dispatch the Celery webhook task for each.
 
         Returns the list of created ``WebhookDelivery`` records.
         """
+        if api_key_id is None:
+            return []  # webhooks belong to an API key; key-less web jobs have none
         subscriptions = await self._find_matching_subscriptions(event_type, api_key_id)
         if not subscriptions:
             return []

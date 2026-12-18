@@ -17,13 +17,14 @@ from src.internal.schema.jobs import (
     InternalJobListResponse,
     InternalJobResponse,
     RetryJobRequest,
+    WebJobResponse,
 )
 from src.model.event import EventType
 from src.model.user import User
-from src.public.schema.jobs import CreateJobRequest, JobResponse
+from src.public.schema.jobs import CreateJobRequest
 from src.service.api import AUTHENTICATED_MONTHLY_LIMIT, ApiKeyService
 from src.service.events import EventService
-from src.service.jobs import JobService
+from src.service.jobs import JobService, api_key_label
 from src.service.upload import UploadService
 from src.service.validation import validate_and_build_pipeline
 from src.utils.log import get_logger
@@ -56,16 +57,14 @@ async def create_job(
 ):
     """Create a job from the Flume Web page for an authenticated user (JWT).
 
-    Jobs attach to the user's dedicated 'web' API key; enforces the
+    Jobs are owned by the user directly (no API key); enforces the
     authenticated monthly limit (20/month).
     """
-    web_key = await api_key_service.get_or_create_web_key(user.id)
-
-    count = await api_key_service.count_jobs_this_month(web_key.id)
+    count = await api_key_service.count_web_jobs_this_month(user.id)
     if count >= AUTHENTICATED_MONTHLY_LIMIT:
         logger.warning(
             f"Web job rejected: monthly limit reached — "
-            f"user_id={user.id}, api_key_id={web_key.id}, "
+            f"user_id={user.id}, "
             f"count={count}, limit={AUTHENTICATED_MONTHLY_LIMIT}"
         )
         return JSONResponse(
@@ -130,7 +129,7 @@ async def create_job(
     outputs = [o.model_dump() for o in body.outputs]
     selection = source.selection.model_dump() if source.selection else None
     job = await job_service.create_job(
-        api_key_id=web_key.id,
+        api_key_id=None,
         user_id=user.id,
         source_uri=source_uri,
         source_type=source.type.value,
@@ -150,7 +149,7 @@ async def create_job(
             "source_uri": job.source_uri,
             "source_type": job.source_type,
         },
-        api_key_id=web_key.id,
+        api_key_id=None,
     )
 
     from celery_app.orchestrator import process_job
@@ -159,7 +158,7 @@ async def create_job(
     logger.info(f"Web job {job.id!s} dispatched to orchestrator")
 
     return success(
-        data=JobResponse(**job.to_dict()).model_dump(),
+        data=WebJobResponse(**job.to_dict()).model_dump(),
         message="Job created",
         status_code=status.HTTP_201_CREATED,
     )
@@ -200,7 +199,7 @@ async def list_jobs(
     from src.model.api import ApiKey
 
     # Batch-load API key names for the jobs in this page
-    api_key_ids = list({j.api_key_id for j in jobs})
+    api_key_ids = list({j.api_key_id for j in jobs if j.api_key_id})
     api_key_names = {}
     if api_key_ids:
         # Use the same session from the job_service
@@ -212,7 +211,7 @@ async def list_jobs(
     enriched = [
         InternalJobResponse(
             **j.to_dict(),
-            api_key_name=api_key_names.get(j.api_key_id),
+            api_key_name=api_key_label(api_key_names.get(j.api_key_id), j.origin),
             **child_counts.get(j.id, {}),
         )
         for j in jobs
@@ -267,7 +266,7 @@ async def get_job(
     result = await job_service.db.execute(
         select(ApiKey.name).where(ApiKey.id == job.api_key_id)
     )
-    api_key_name = result.scalar_one_or_none()
+    api_key_name = api_key_label(result.scalar_one_or_none(), job.origin)
 
     # Sort steps by step_index to ensure correct ordering [0, 1, 2, ...]
     # This allows the dashboard to use steps[steps.length - 1] to reliably get the final step
@@ -336,7 +335,7 @@ async def download_job(
         from src.core.exception_base import NotFoundError
         raise NotFoundError("Job not found")
 
-    presigned_url = await job_service.generate_download_url(job_id, job.api_key_id)
+    presigned_url = await job_service.download_url_for_job(job)
     return success(data={"url": presigned_url})
 
 

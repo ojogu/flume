@@ -23,6 +23,13 @@ from src.utils.title import sanitize_title_for_filename
 logger = get_logger(__name__)
 
 
+def api_key_label(api_key_name: str | None, origin: str) -> str | None:
+    """Key name shown in the dashboard. Web jobs may have no API key, so they show "web"."""
+    if api_key_name:
+        return api_key_name
+    return "web" if origin == JobOrigin.WEB.value else None
+
+
 class JobService:
     def __init__(self, db: AsyncSession):
         self.db = db
@@ -72,6 +79,8 @@ class JobService:
         self, job_id: uuid.UUID, api_key_id: uuid.UUID
     ) -> Job | None:
         """Fetch a single job with steps, scoped by API key ownership."""
+        if api_key_id is None:
+            return None  # `== None` would become IS NULL and match any key-less job
         result = await self.db.execute(
             select(Job)
             .options(selectinload(Job.job_steps))
@@ -93,17 +102,13 @@ class JobService:
         per_page: int = 20,
         top_level: bool = False,
     ) -> tuple[list[Job], int]:
-        """Paginated job listing for all API keys belonging to a user.
+        """Paginated job listing for a user.
 
         Optional ``api_key_id`` filter narrows to a single key.
         ``top_level`` hides playlist children (they are listed inside their parent).
         Returns ``(jobs, total_count)`` ordered by creation time descending.
         """
-        base = (
-            select(Job)
-            .join(ApiKey, Job.api_key_id == ApiKey.id)
-            .where(ApiKey.user_id == user_id)
-        )
+        base = select(Job).where(Job.user_id == user_id)
 
         if api_key_id:
             base = base.where(Job.api_key_id == api_key_id)
@@ -135,15 +140,11 @@ class JobService:
         origin: str | None = None,
         top_level: bool = False,
     ) -> dict:
-        """Return job counts grouped by status for all API keys belonging to a user.
+        """Return job counts grouped by status for a user.
 
         ``top_level`` excludes playlist children so counts match the top-level list.
         """
-        base = (
-            select(Job.status, func.count(Job.id))
-            .join(ApiKey, Job.api_key_id == ApiKey.id)
-            .where(ApiKey.user_id == user_id)
-        )
+        base = select(Job.status, func.count(Job.id)).where(Job.user_id == user_id)
 
         if api_key_id:
             base = base.where(Job.api_key_id == api_key_id)
@@ -170,9 +171,8 @@ class JobService:
         result = await self.db.execute(
             select(Job)
             .options(selectinload(Job.job_steps))
-            .join(ApiKey, Job.api_key_id == ApiKey.id)
             .where(Job.id == job_id)
-            .where(ApiKey.user_id == user_id)
+            .where(Job.user_id == user_id)
         )
         return result.scalar_one_or_none()
 
@@ -211,14 +211,13 @@ class JobService:
         page: int = 1,
         per_page: int = 20,
     ) -> tuple[list[Job], int]:
-        """Paginated children of a playlist parent, scoped to the user's API keys.
+        """Paginated children of a playlist parent, scoped to the user.
 
         Ordered by ``playlist_entry_index`` ascending. Returns ``(jobs, total)``.
         """
         base = (
             select(Job)
-            .join(ApiKey, Job.api_key_id == ApiKey.id)
-            .where(ApiKey.user_id == user_id)
+            .where(Job.user_id == user_id)
             .where(Job.parent_job_id == parent_id)
         )
         total = await self.db.scalar(select(func.count()).select_from(base.subquery()))
@@ -449,7 +448,7 @@ class JobService:
         api_key_result = await self.db.execute(
             select(ApiKey.name).where(ApiKey.id == job.api_key_id)
         )
-        api_key_name = api_key_result.scalar_one_or_none()
+        api_key_name = api_key_label(api_key_result.scalar_one_or_none(), job.origin)
 
         steps_result = await self.db.execute(
             select(JobStep).where(JobStep.job_id == job_id).order_by(JobStep.step_index)
@@ -555,8 +554,9 @@ class JobService:
         if job.parent_job_id and job_id in cancelled_ids:
             await self.notify_child_complete(job_id)
 
-        api_key_name = await self.db.scalar(
-            select(ApiKey.name).where(ApiKey.id == job.api_key_id)
+        api_key_name = api_key_label(
+            await self.db.scalar(select(ApiKey.name).where(ApiKey.id == job.api_key_id)),
+            job.origin,
         )
         steps_result = await self.db.execute(
             select(JobStep).where(JobStep.job_id == job_id).order_by(JobStep.step_index)
@@ -814,12 +814,19 @@ class JobService:
             NotFoundError: If the job or a completed step is not found.
             BadRequest: If the job has no completed steps or is not in a terminal state.
         """
-        from src.model.job import JobStatus
-        from src.service.storage import storage
-
         job = await self.get_job_detail(job_id, api_key_id)
         if not job:
             raise NotFoundError("Job not found")
+        return await self.download_url_for_job(job)
+
+    async def download_url_for_job(self, job: Job) -> str:
+        """Presigned download URL for a job the caller has already authorised.
+
+        The job must be loaded with its steps (``get_job_detail`` or
+        ``get_job_detail_by_user``). Same rules as ``generate_download_url``.
+        """
+        from src.model.job import JobStatus
+        from src.service.storage import build_output_key, storage
 
         has_children = await self.db.scalar(
             select(func.count(Job.id)).where(Job.parent_job_id == job.id)
@@ -849,9 +856,6 @@ class JobService:
             raise NotFoundError(f"Step {last_step.step_index} has no output artifact")
 
         container = artifact.get("file", {}).get("container", "mp4")
-        api_key_short = str(job.api_key_id).split("-")[0]
-        job_short = str(job.id).split("-")[0]
-
         title = job.source_metadata.get("source", {}).get("title") if job.source_metadata else None
         sanitized = sanitize_title_for_filename(title)
 
@@ -860,6 +864,6 @@ class JobService:
         else:
             filename = sanitized if sanitized else f"step_{last_step.step_index}_output"
 
-        object_key = f"outputs/{api_key_short}/{job_short}/{filename}.{container}"
+        object_key = build_output_key(job, filename, container)
 
         return await storage.generate_presigned_download_url(object_key)

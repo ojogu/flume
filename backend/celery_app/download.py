@@ -30,7 +30,7 @@ from src.service.downloader import (
     download,
     guess_container,
 )
-from src.service.storage import storage
+from src.service.storage import build_output_key, storage
 from src.utils.config import config
 from src.utils.http_client import get_http_client
 from src.utils.log import get_logger
@@ -190,11 +190,9 @@ async def _download_task_async(job_id: str):
                     storage._delete_workspace(job_uuid)
                     return
                 ext = guess_container(result.local_path)
-                api_key_short = str(job.api_key_id).split("-")[0]
-                job_short = str(job_uuid).split("-")[0]
                 sanitized = sanitize_title_for_filename(result.metadata.title)
                 filename = sanitized if sanitized else "input"
-                object_key = f"outputs/{api_key_short}/{job_short}/{filename}.{ext}"
+                object_key = build_output_key(job, filename, ext)
                 await storage.upload_file(result.local_path, object_key)
                 storage._delete_workspace(job_uuid)
                 result.artifact.output_url = (

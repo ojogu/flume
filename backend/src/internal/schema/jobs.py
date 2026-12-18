@@ -4,6 +4,14 @@ from datetime import datetime
 from pydantic import BaseModel
 
 from src.model.job import JobOrigin, JobStatus, SourceType
+from src.public.schema.jobs import JobResponse
+
+
+class WebJobResponse(JobResponse):
+    """POST /internal/jobs response. Same as the public JobResponse, but signed-in web
+    jobs have no API key, so ``api_key_id`` may be null."""
+
+    api_key_id: uuid.UUID | None = None
 
 
 class RetryJobRequest(BaseModel):
@@ -16,7 +24,7 @@ class InternalJobResponse(BaseModel):
     model_config = {"from_attributes": True}
 
     id: uuid.UUID
-    api_key_id: uuid.UUID
+    api_key_id: uuid.UUID | None = None
     api_key_name: str | None = None
     status: JobStatus
     source_uri: str | None

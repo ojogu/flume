@@ -235,19 +235,21 @@ class ApiKeyService:
         )
         return result.scalar() or 0
 
-    async def get_or_create_web_key(self, user_id: uuid.UUID) -> ApiKey:
-        """Find or create this user's dedicated web-origin API key.
+    async def count_web_jobs_this_month(self, user_id: uuid.UUID) -> int:
+        """Count a signed-in user's web jobs in the current calendar month.
 
-        Authenticated web users submit jobs via JWT (no X-API-Key header),
-        but jobs are keyed by api_key_id — so each user gets one stable
-        'web' key to own their web-origin jobs.
+        Same rules as ``count_jobs_this_month`` (playlist children and cancelled jobs are
+        not counted), but keyed on the user and the web origin, not on an API key.
         """
+        now = datetime.datetime.now(datetime.timezone.utc)
+        cutoff = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
         result = await self.db.execute(
-            select(ApiKey).where(ApiKey.user_id == user_id, ApiKey.name == "web")
+            select(func.count()).where(
+                Job.user_id == user_id,
+                Job.origin == "web",
+                Job.created_at >= cutoff,
+                Job.parent_job_id.is_(None),
+                Job.status != "cancelled",
+            )
         )
-        api_key = result.scalar_one_or_none()
-        if api_key:
-            return api_key
-
-        api_key, _full_key = await self.create_key(user_id=user_id, name="web")
-        return api_key
+        return result.scalar() or 0
