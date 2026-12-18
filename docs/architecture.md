@@ -58,6 +58,26 @@ All endpoints are mounted under `/v1` and require an `X-API-Key` header.
 | POST | `/v1/uploads/presign` | Request a presigned upload URL |
 | POST | `/v1/uploads/{id}/complete` | Confirm an upload landed in R2 |
 
+## Who Owns a Job
+
+Every job and upload has a `user_id` (the owner, required). It may also have an
+`api_key_id` (the key that created it).
+
+| Who submitted it | `user_id` | `api_key_id` | Monthly limit |
+|---|---|---|---|
+| Signed-in web user | the user | empty | 20 per user |
+| API caller | the key's owner | the key | 20 per key |
+| Anonymous web visitor | the shared system user | the session key | 5 per key |
+
+- The dashboard finds a user's jobs by `user_id`.
+- The public API finds a caller's jobs by `api_key_id`.
+- Webhooks belong to a key, so web jobs (no key) send none.
+- Output files live under `outputs/{owner}/{job}/...`, where the owner is the key id
+  if the job has a key, otherwise the user id (`build_output_key` in `service/storage.py`).
+- Old accounts have a hidden API key named `web`. It is no longer created, stays hidden
+  from the key list, and must not be deleted: old jobs still point at it.
+- Why it works this way: see [postmortem 002](postmortem/002-first-web-job-reserved-key-name.md).
+
 ## Pipeline Flow
 
 ```

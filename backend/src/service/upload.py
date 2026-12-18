@@ -182,8 +182,8 @@ class UploadService:
         """Fetch an upload by ID (unscoped) and make it usable for job creation.
 
         Used by the JWT web path: uploads may live under an anonymous session
-        key owned by the system user while the job is created under the user's
-        own 'web' key. Rejects PENDING uploads; reattaches UNATTACHED ones.
+        key owned by the system user while the job is owned by the signed-in
+        user (user_id, no API key). Rejects PENDING uploads; reattaches UNATTACHED ones.
         Ownership hardening lands with the security epic.
         """
         result = await self.db.execute(select(Upload).where(Upload.id == upload_id))

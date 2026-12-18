@@ -68,8 +68,8 @@ class ApiKeyService:
     async def get_keys(self, user_id: uuid.UUID) -> list[ApiKey]:
         """List the user's live, user-created API keys.
 
-        Excludes revoked/deleted keys and the auto-created 'web' key used by
-        authenticated Flume Web submissions.
+        Excludes revoked/deleted keys and the legacy 'web' key that older accounts
+        have. Signed-in web jobs no longer create one; they are owned by user_id.
         """
         result = await self.db.execute(
             select(ApiKey).where(
