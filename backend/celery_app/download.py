@@ -417,6 +417,7 @@ def _download_clip_sync(url: str, workspace_dir: str, index: int, job_id: str | 
     """Synchronous yt-dlp download, trying each player client in order."""
     format_string = "bestvideo+bestaudio/best"
 
+    failed: list[BaseException] = []
     clients = clients_for(url)
     for i, client in enumerate(clients):
         opts = _build_ydl_opts(workspace_dir, format_string, download=True, client=client, url=url)
@@ -430,6 +431,9 @@ def _download_clip_sync(url: str, workspace_dir: str, index: int, job_id: str | 
         except yt_dlp.utils.DownloadError as exc:
             if should_try_next_client(exc, i, len(clients)):
                 logger.warning(f"{client} failed for clip {index}, trying {clients[i + 1]}: {exc}")
+                failed.append(exc)
                 continue
             log_format_diagnostics(url, client, exc)
+            if failed:
+                raise exc from failed[-1]
             raise

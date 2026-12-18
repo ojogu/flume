@@ -150,8 +150,10 @@ class _YdlLogger:
 
 
 # (substring of yt-dlp's message, lowercase) -> message safe to show the user.
-# Only add entries for failures that are expected and not fixable by us.
-_USER_FACING_ERRORS: list[tuple[str, str]] = [
+#
+# TERMINAL: expected failures that no other client can fix, so we stop trying
+# (e.g. a private post).
+_TERMINAL_ERRORS: list[tuple[str, str]] = [
     (
         "do not have permission to view this post",
         "This post is private or restricted, so it can't be downloaded. "
@@ -159,18 +161,50 @@ _USER_FACING_ERRORS: list[tuple[str, str]] = [
     ),
 ]
 
+# DISPLAY-ONLY: change what the user sees but do NOT stop the fallback, because
+# another client may still succeed (e.g. android_vr for an embed-blocked video).
+_DISPLAY_ERRORS: list[tuple[str, str]] = [
+    (
+        "playback on other websites has been disabled",
+        "This video can't be downloaded: its owner has restricted playback "
+        "outside YouTube.",
+    ),
+    (
+        "confirm your age",
+        "This video is age-restricted, so it can't be downloaded.",
+    ),
+]
+
+
+def _error_chain(exc: BaseException):
+    """*exc* and the earlier failures it was raised ``from`` (cycle-safe)."""
+    seen: set[int] = set()
+    while exc is not None and id(exc) not in seen:
+        seen.add(id(exc))
+        yield exc
+        exc = exc.__cause__ or exc.__context__
+
+
+def is_terminal_error(exc: BaseException) -> bool:
+    """True when retrying with another client cannot help (this attempt only)."""
+    msg = str(exc).lower()
+    return any(needle in msg for needle, _ in _TERMINAL_ERRORS)
+
 
 def classify_download_error(exc: BaseException) -> str | None:
-    """Return a user-facing message for an expected failure, else ``None``.
+    """Return a user-facing message for a known failure, else ``None``.
 
-    Callers fall back to their generic message ("Download failed" /
-    "Processing failed") when this returns ``None``. The raw error is still
-    logged by the caller; only the stored/emitted message changes.
+    Looks at *exc* and the earlier attempts chained to it, so a final
+    ``403`` from the backup client still reports the first client's real cause
+    (e.g. the owner disabled embedding). Callers fall back to their generic
+    message ("Download failed" / "Processing failed") when this returns ``None``.
+    The raw error is still logged by the caller; only the stored message changes.
     """
-    msg = str(exc).lower()
-    for needle, message in _USER_FACING_ERRORS:
-        if needle in msg:
-            return message
+    for e in _error_chain(exc):
+        msg = str(e).lower()
+        for needle, message in (*_TERMINAL_ERRORS, *_DISPLAY_ERRORS):
+            if needle in msg:
+                return message
     return None
 
 
@@ -181,9 +215,9 @@ def log_format_diagnostics(url: str, client: str, exc: BaseException) -> None:
     real streams (e.g. only storyboard images because no PO token arrived), which
     the error text does not reveal. This lists what came back. It never raises:
     a diagnostics failure must not mask the original download error.
-    Skipped for expected failures (see ``classify_download_error``).
+    Skipped for terminal failures (see ``is_terminal_error``).
     """
-    if classify_download_error(exc) is not None:
+    if is_terminal_error(exc):
         return
     try:
         opts = _build_ydl_opts("/tmp", "best", download=False, client=client, url=url)
@@ -224,7 +258,7 @@ def should_try_next_client(exc: BaseException, client_index: int, total: int) ->
     Any failure moves on, except expected ones (e.g. a private post) where another
     client cannot help, and the last client, which has nothing left to try.
     """
-    return client_index < total - 1 and classify_download_error(exc) is None
+    return client_index < total - 1 and not is_terminal_error(exc)
 
 
 def _cookie_file_for(url: str | None) -> str | None:
@@ -483,6 +517,7 @@ def download(
 
     # YouTube: try each client in order (see _YOUTUBE_CLIENTS); other sites: one attempt.
     raw: dict = {}
+    failed: list[BaseException] = []
     clients = clients_for(url)
     for i, client in enumerate(clients):
         opts = _build_ydl_opts(workspace_dir, format_string, download=True, client=client, url=url)
@@ -498,8 +533,12 @@ def download(
         except yt_dlp.utils.DownloadError as exc:
             if should_try_next_client(exc, i, len(clients)):
                 logger.warning(f"{client} failed for {url}, trying {clients[i + 1]}: {exc}")
+                failed.append(exc)
                 continue
             log_format_diagnostics(url, client, exc)
+            if failed:
+                # keep the earlier clients' causes reachable for classify_download_error
+                raise exc from failed[-1]
             raise
 
     # A multi-entry URL comes back as a playlist wrapper around the one entry we
