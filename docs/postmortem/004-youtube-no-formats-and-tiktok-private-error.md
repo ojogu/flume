@@ -167,6 +167,36 @@ The new code (PR #11) is deployed. Question: why does `android_vr` return 403, a
 
 **Not yet proven:** a real download at high resolution (only the 240p source was downloaded); how long a token stays valid and whether video-ID binding is always accepted; whether this keeps working as YouTube changes. It is a manual workaround for something yt-dlp normally does itself, so it should be monitored.
 
+### Correction after a real embed-blocked job (2026-12-18, 15:26 UTC): the `android_vr` token fix is incomplete
+
+The statement above that the token makes `android_vr` "a dependable second door" rested on two short clips and was **overstated**.
+
+**What happened [observed in `app.log`]:** a web job for `ykb3FtAqDuU` (embedding disabled by the owner) failed. `web_embedded` failed first with "Playback on other websites has been disabled by the video owner" (expected). The fallback to `android_vr` fired, a token was fetched, and the download still failed with `HTTP 403` (job `fc569072`). The new failure diagnostics worked and showed 12 formats offered, including 1080p.
+
+**Follow-up tests (audio-only or tiny downloads, each under 20 MB), `android_vr` with a token bound to the video ID:**
+
+| Video | Result |
+|---|---|
+| `jNQXAC9IVRw` (19 s), `DMOQPaLbUvs` (7 s clip) | Works |
+| `ykb3FtAqDuU` (embed-blocked, 133 s), every format incl. audio-only | 403 |
+| `psuRGfAaju4`, `dQw4w9WgXcQ` (embeddable music videos) | 403 |
+| `xayTebKKGDY` (age-restricted trailer) | "Requested format is not available" |
+
+So the 403 is **not specific to embed-blocked videos**; it hit ordinary music videos too. Both URLs carry a token, so a missing token is not the difference.
+
+**Token tied to a session (visitor data) instead of the video ID:** `ykb3FtAqDuU` then **downloaded** (2.1 MB audio), `dQw4w9WgXcQ` still returned 403, and `psuRGfAaju4` hit the bot check. Mixed and not understood.
+
+**Pattern found (audio-only downloads, token tied to the video ID, repeated runs gave identical results, so it is not random):**
+
+| Video length | Result |
+|---|---|
+| 7 s to 61 s (9 videos tried) | All download |
+| 76 s to 232 s (8 videos tried, including the embed-blocked one) | All fail with 403 |
+
+So there is a sharp cut-off between about 61 s and 76 s. **Ruled out:** download chunk size (512 KB and "no chunking" both still 403); randomness; the format (even audio-only fails); embed status. **Not yet explained:** why length matters. Tokens tied to a session instead of the video ID did not help (they mostly hit the bot check, and heavy testing may have made the proxy IP look worse, so further testing should be limited).
+
+**Current status:** the second door works only for videos under about a minute. For anything longer it fails, so for most real jobs `web_embedded` is the only working door. Only `web_embedded` is dependable, and it cannot play embed-blocked videos. Age-restricted videos also fail on `android_vr` ("Sign in to confirm your age" with our cookies, which may not be age-verified; unconfirmed).
+
 ---
 
 ## Action Items
@@ -175,7 +205,9 @@ The new code (PR #11) is deployed. Question: why does `android_vr` return 403, a
 |---|---|---|---|
 | Run an end-to-end download through `web_embedded` on a short public video, checking its length and size first | Ojogu | High | Done (works, 240p source) |
 | Test `web_embedded` on a video that really has 720p/1080p (short one, size checked) to confirm the quality claim | Ojogu | High | Open |
-| Make `android_vr` a dependable second door by passing it a PO token from our token server | Ojogu | High | Written and tested (720p download works); needs commit and deploy |
+| Make `android_vr` a dependable second door | Ojogu | High | Deployed but **incomplete**: works only for videos under about 60 s (see correction). Cause not found |
+| Rebuild the worker image so `yt-dlp-ejs` is `0.9.0` (yt-dlp `2026.12.12` requires it; image has `0.8.0` because a cached dependency layer was reused). Tested in a temp folder on 2026-12-18: **does not fix the long-video 403**, but the mismatch is real | Ojogu | Low | Open |
+| Clear user messages for embed-blocked and age-restricted videos, without stopping the fallback | Ojogu | Medium | Written on branch `fix/clear-youtube-errors`, tested locally; needs commit and deploy |
 | Decide whether `android_vr` (with token, up to 2160p listed) should become the first door, ahead of `web_embedded` | Ojogu | High | Open |
 | Commit and deploy the code changes, then restart the worker (it does not hot-reload) | Ojogu | High | Open |
 | Commit the `docker-compose.yml` pin | Ojogu | High | Open |
