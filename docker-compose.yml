@@ -166,7 +166,7 @@ services:
 
   # ── PO Token provider for yt-dlp (YouTube bot-guard attestation) ──
   pot-provider:
-    image: brainicism/bgutil-ytdlp-pot-provider:latest
+    image: brainicism/bgutil-ytdlp-pot-provider:2.0.2
     init: true
     restart: unless-stopped
     networks:

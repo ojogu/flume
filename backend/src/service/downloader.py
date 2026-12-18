@@ -11,6 +11,7 @@
 import os
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlparse
 
 import yt_dlp
 
@@ -46,27 +47,36 @@ _AUDIO_FORMAT_MAP: dict[_FormatPreference, str] = {
 }
 
 # ── YouTube client configs ────────────────────────────────────────────────────
-# android_vr: high-quality DASH formats, no PO token needed, but blocked by
-#   datacenter IPs (403 on download).  Tried first.
-# web_safari: HLS manifests (max 480p), requires PO token via bgutil, works
-#   through datacenter proxies.  Used as fallback.
+# A "client" is which YouTube app yt-dlp pretends to be. Tried in this order;
+# the next one is used when the previous fails (see ``clients_for``).
+#
+# web_embedded: acts like a player embedded on another site. As of 2026-12-18 it
+#   is the only client that returns real streams up to 1080p (needs a PO token
+#   via bgutil). Only works for videos whose owner allows embedding.
+# android_vr: progressive 360p only (its DASH formats need a GVS PO token). Fallback.
+# web_safari was dropped: YouTube serves it SABR-only, so it returns no
+#   downloadable formats (yt-dlp issue #12482). See learn.md section 5.
 
 _POT_PROVIDER_BASE_URL = os.environ.get("POT_PROVIDER_BASE_URL", "")
+
+_YOUTUBE_CLIENTS: tuple[str, ...] = ("web_embedded", "android_vr")
 
 _ANDROID_VR_EXTRACTOR_ARGS: dict = {
     "youtube": {"player_client": ["android_vr"]},
 }
 
-_WEB_SAFARI_EXTRACTOR_ARGS: dict = {
+_WEB_EMBEDDED_EXTRACTOR_ARGS: dict = {
     "youtube": {
-        "player_client": ["web_safari"],
+        "player_client": ["web_embedded"],
         "fetch_pot": ["always"],
     },
 }
 if _POT_PROVIDER_BASE_URL:
-    _WEB_SAFARI_EXTRACTOR_ARGS["youtubepot-bgutilhttp"] = {
+    _WEB_EMBEDDED_EXTRACTOR_ARGS["youtubepot-bgutilhttp"] = {
         "base_url": [_POT_PROVIDER_BASE_URL],
     }
+
+_YOUTUBE_HOSTS = ("youtube.com", "youtu.be", "youtube-nocookie.com")
 
 
 # ── Private helpers───────────────
@@ -79,19 +89,132 @@ def _resolve_format_string(fmt: _FormatPreference, source_type: str) -> str:
     return _VIDEO_FORMAT_MAP[fmt]
 
 
+class _YdlLogger:
+    """Routes yt-dlp's messages into our structlog logger.
+
+    yt-dlp sends progress and chatter through ``debug`` (dropped here) and its
+    warnings through ``warning``. Keeping warnings visible matters: a missing PO
+    token or a version mismatch shows up *only* as a warning, and the final
+    "Requested format is not available" error says nothing about the real cause.
+    yt-dlp errors are also raised as ``DownloadError`` and logged by the caller,
+    so they are logged here at warning level to avoid double error entries.
+    """
+
+    def debug(self, msg: str) -> None:
+        pass
+
+    def info(self, msg: str) -> None:
+        pass
+
+    def warning(self, msg: str) -> None:
+        logger.warning(f"yt-dlp: {msg}")
+
+    def error(self, msg: str) -> None:
+        logger.warning(f"yt-dlp error: {msg}")
+
+
+# (substring of yt-dlp's message, lowercase) -> message safe to show the user.
+# Only add entries for failures that are expected and not fixable by us.
+_USER_FACING_ERRORS: list[tuple[str, str]] = [
+    (
+        "do not have permission to view this post",
+        "This post is private or restricted, so it can't be downloaded. "
+        "Only public posts are supported.",
+    ),
+]
+
+
+def classify_download_error(exc: BaseException) -> str | None:
+    """Return a user-facing message for an expected failure, else ``None``.
+
+    Callers fall back to their generic message ("Download failed" /
+    "Processing failed") when this returns ``None``. The raw error is still
+    logged by the caller; only the stored/emitted message changes.
+    """
+    msg = str(exc).lower()
+    for needle, message in _USER_FACING_ERRORS:
+        if needle in msg:
+            return message
+    return None
+
+
+def log_format_diagnostics(url: str, client: str, exc: BaseException) -> None:
+    """Best-effort: log what formats *client* actually offered for *url*.
+
+    "Requested format is not available" usually means the client returned no
+    real streams (e.g. only storyboard images because no PO token arrived), which
+    the error text does not reveal. This lists what came back. It never raises:
+    a diagnostics failure must not mask the original download error.
+    Skipped for expected failures (see ``classify_download_error``).
+    """
+    if classify_download_error(exc) is not None:
+        return
+    try:
+        opts = _build_ydl_opts("/tmp", "best", download=False, client=client, url=url)
+        opts["ignore_no_formats_error"] = True
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            info = ydl.extract_info(url, download=False) or {}
+        formats = info.get("formats") or []
+        summary = [
+            f"{f.get('format_id')}:{f.get('ext')}:{f.get('height') or '-'}p:"
+            f"{(f.get('vcodec') or 'none')[:4]}/{(f.get('acodec') or 'none')[:4]}"
+            for f in formats[:15]
+        ]
+        logger.warning(
+            f"Format diagnostics for {url} (client={client}): "
+            f"{len(formats)} formats offered {summary}"
+        )
+    except Exception as diag_exc:
+        logger.warning(f"Format diagnostics failed for {url} (client={client}): {diag_exc}")
+
+
+def _host(url: str | None) -> str:
+    return (urlparse(url or "").hostname or "").lower()
+
+
+def _is_youtube(url: str | None) -> bool:
+    host = _host(url)
+    return any(host == h or host.endswith("." + h) for h in _YOUTUBE_HOSTS)
+
+
+def clients_for(url: str) -> tuple[str, ...]:
+    """Player clients to try, in order. Only YouTube has more than one."""
+    return _YOUTUBE_CLIENTS if _is_youtube(url) else _YOUTUBE_CLIENTS[-1:]
+
+
+def should_try_next_client(exc: BaseException, client_index: int, total: int) -> bool:
+    """True when a failed attempt should fall through to the next client.
+
+    Any failure moves on, except expected ones (e.g. a private post) where another
+    client cannot help, and the last client, which has nothing left to try.
+    """
+    return client_index < total - 1 and classify_download_error(exc) is None
+
+
+def _cookie_file_for(url: str | None) -> str | None:
+    """Cookie file for *url*'s site. TikTok has its own session file."""
+    host = _host(url)
+    if host == "tiktok.com" or host.endswith(".tiktok.com"):
+        if os.path.exists(config.ytdlp_tiktok_cookie_file):
+            return config.ytdlp_tiktok_cookie_file
+        logger.warning(f"TikTok cookie file {config.ytdlp_tiktok_cookie_file} not found, using default cookies")
+    return config.ytdlp_cookie_file
+
+
 def _build_ydl_opts(
     workspace_dir: str,
     format_string: str,
     download: bool = True,
     client: str = "android_vr",
+    url: str | None = None,
 ) -> dict:
     """Construct the options dict passed to yt-dlp's YoutubeDL.
 
-    *client* selects the YouTube player client.  ``"android_vr"`` offers
-    high-quality DASH formats but is blocked by datacenter IPs;``"web_safari"`` offers HLS (max 480p) with PO token and works through proxies.
+    *client* selects the YouTube player client (see the client configs above);
+    it has no effect on other sites. *url* picks the per-site cookie file.
     """
     extractor_args = (
-        _WEB_SAFARI_EXTRACTOR_ARGS if client == "web_safari"
+        _WEB_EMBEDDED_EXTRACTOR_ARGS if client == "web_embedded"
         else _ANDROID_VR_EXTRACTOR_ARGS
     )
 
@@ -99,7 +222,7 @@ def _build_ydl_opts(
         "outtmpl": str(Path(workspace_dir) / "input.%(ext)s"),
         "format": format_string,
         "quiet": True,
-        "no_warnings": True,
+        "logger": _YdlLogger(),
         "merge_output_format": "mp4",
         "js_runtimes": {"deno": {}},
         "remote_components": ["ejs:github"],
@@ -109,7 +232,7 @@ def _build_ydl_opts(
     if not download:
         opts["skip_download"] = True
 
-    cookie_file = config.ytdlp_cookie_file
+    cookie_file = _cookie_file_for(url)
     if cookie_file:
         opts["cookiefile"] = cookie_file
 
@@ -117,12 +240,6 @@ def _build_ydl_opts(
         opts["proxy"] = config.yt_proxy_url
 
     return opts
-
-
-def _is_client_blocked(exc: Exception) -> bool:
-    """True when the error looks like a YouTube client/IP block (403, bot gate)."""
-    msg = str(exc).lower()
-    return "403" in msg or "forbidden" in msg or "sign in to confirm" in msg
 
 
 def _get_file_size(path: str) -> int:
@@ -276,6 +393,7 @@ def extract_info(url: str) -> _ExtractedInfo:
         workspace_dir="/tmp",
         format_string="best",
         download=False,
+        url=url,
     )
     with yt_dlp.YoutubeDL(opts) as ydl:
         logger.info(f"Extracting metadata from {url}")
@@ -316,11 +434,11 @@ def download(
     """
     format_string = _resolve_format_string(fmt, source_type)
 
-    # Try android_vr first (high-quality DASH), fall back to web_safari + PO
-    # token (HLS, max 480p) when the client is blocked by the network.
+    # YouTube: try each client in order (see _YOUTUBE_CLIENTS); other sites: one attempt.
     raw: dict = {}
-    for client in ("android_vr", "web_safari"):
-        opts = _build_ydl_opts(workspace_dir, format_string, download=True, client=client)
+    clients = clients_for(url)
+    for i, client in enumerate(clients):
+        opts = _build_ydl_opts(workspace_dir, format_string, download=True, client=client, url=url)
         opts["playlist_items"] = str(playlist_item)
         if job_id:
             opts["progress_hooks"] = [make_cancel_hook(job_id)]
@@ -331,9 +449,10 @@ def download(
                 logger.info(f"Download complete — title={raw.get('title', 'unknown')} (client={client})")
                 break
         except yt_dlp.utils.DownloadError as exc:
-            if _is_client_blocked(exc) and client == "android_vr":
-                logger.warning(f"android_vr blocked for {url}, falling back to web_safari: {exc}")
+            if should_try_next_client(exc, i, len(clients)):
+                logger.warning(f"{client} failed for {url}, trying {clients[i + 1]}: {exc}")
                 continue
+            log_format_diagnostics(url, client, exc)
             raise
 
     # A multi-entry URL comes back as a playlist wrapper around the one entry we

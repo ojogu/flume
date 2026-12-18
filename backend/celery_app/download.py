@@ -24,11 +24,14 @@ from src.schema.download import DownloadResult, _ExtractedInfo, _FormatPreferenc
 from src.service.cancel import JobCancelled, is_cancel_requested, make_cancel_hook
 from src.service.downloader import (
     _build_ydl_opts,
-    _is_client_blocked,
     assert_size_under_limit,
     build_artifact_from_local,
+    classify_download_error,
+    clients_for,
     download,
     guess_container,
+    log_format_diagnostics,
+    should_try_next_client,
 )
 from src.service.storage import build_output_key, storage
 from src.utils.config import config
@@ -247,15 +250,16 @@ async def _download_task_async(job_id: str):
         except Exception as e:
             logger.error(f"Download failed for job {job_id}: {e}")
             logger.exception(f"Download failed for job {job_id}")
+            user_error = classify_download_error(e) or "Download failed"
             await job_service.update_job_step(
                 step.id,
                 StepStatus.FAILED,
-                error="Download failed",
+                error=user_error,
             )
             await job_service.update_status(
                 job_uuid,
                 JobStatus.FAILED,
-                error="Download failed",
+                error=user_error,
             )
 
             await event_service.emit(
@@ -266,7 +270,7 @@ async def _download_task_async(job_id: str):
                     "job_id": job_id,
                     "operation": step.operation,
                     "step_index": step.step_index,
-                    "error": "Download failed",
+                    "error": user_error,
                 },
                 api_key_id=job.api_key_id,
             )
@@ -277,7 +281,7 @@ async def _download_task_async(job_id: str):
                 data={
                     "job_id": job_id,
                     "status": JobStatus.FAILED.value,
-                    "error": "Download failed",
+                    "error": user_error,
                 },
                 api_key_id=job.api_key_id,
             )
@@ -410,11 +414,12 @@ async def _download_clips(clips: list[str], workspace: Path, job_id: str) -> "Do
 
 
 def _download_clip_sync(url: str, workspace_dir: str, index: int, job_id: str | None = None):
-    """Synchronous yt-dlp download with android_vr→web_safari fallback."""
+    """Synchronous yt-dlp download, trying each player client in order."""
     format_string = "bestvideo+bestaudio/best"
 
-    for client in ("android_vr", "web_safari"):
-        opts = _build_ydl_opts(workspace_dir, format_string, download=True, client=client)
+    clients = clients_for(url)
+    for i, client in enumerate(clients):
+        opts = _build_ydl_opts(workspace_dir, format_string, download=True, client=client, url=url)
         opts["outtmpl"] = str(Path(workspace_dir) / f"join_clip_{index}.%(ext)s")
         if job_id:
             opts["progress_hooks"] = [make_cancel_hook(job_id)]
@@ -423,9 +428,8 @@ def _download_clip_sync(url: str, workspace_dir: str, index: int, job_id: str | 
                 ydl.download([url])
                 return
         except yt_dlp.utils.DownloadError as exc:
-            if _is_client_blocked(exc) and client == "android_vr":
-                logger.warning(
-                    f"android_vr blocked for clip {index}, falling back to web_safari: {exc}"
-                )
+            if should_try_next_client(exc, i, len(clients)):
+                logger.warning(f"{client} failed for clip {index}, trying {clients[i + 1]}: {exc}")
                 continue
+            log_format_diagnostics(url, client, exc)
             raise
