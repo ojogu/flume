@@ -8,12 +8,15 @@
 # Celery tasks invoke it from worker processes; it is never called from the FastAPI event loop.
 
 
+import json
 import os
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
 import yt_dlp
+from yt_dlp.extractor.youtube import YoutubeIE
 
 from src.schema.artifact import (
     Artifact,
@@ -46,14 +49,11 @@ _AUDIO_FORMAT_MAP: dict[_FormatPreference, str] = {
     _FormatPreference.SMALLEST: "worstaudio/worst",
 }
 
-# ── YouTube client configs ────────────────────────────────────────────────────
-# A "client" is which YouTube app yt-dlp pretends to be. Tried in this order;
-# the next one is used when the previous fails (see ``clients_for``).
-#
-# web_embedded: acts like a player embedded on another site. As of 2026-12-18 it
-#   is the only client that returns real streams up to 1080p (needs a PO token
-#   via bgutil). Only works for videos whose owner allows embedding.
-# android_vr: progressive 360p only (its DASH formats need a GVS PO token). Fallback.
+# ── YouTube client configs ────────────────────
+# A "client" is which YouTube app yt-dlp pretends to be. Tried in this order; the next one is used when the previous fails (see ``clients_for``).
+# web_embedded: acts like a player embedded on another site. As of 2026-12-18 it is the only client that returns real streams up to 1080p (needs a PO token via bgutil). Only works for videos whose owner allows embedding.
+# android_vr: needs a GVS PO token that yt-dlp does not request itself; we fetch one per attempt (``fetch_gvs_po_token``). With it, listings show up to 2160p; without it the download 403s. 
+# Fallback.
 # web_safari was dropped: YouTube serves it SABR-only, so it returns no
 #   downloadable formats (yt-dlp issue #12482). See learn.md section 5.
 
@@ -64,6 +64,42 @@ _YOUTUBE_CLIENTS: tuple[str, ...] = ("web_embedded", "android_vr")
 _ANDROID_VR_EXTRACTOR_ARGS: dict = {
     "youtube": {"player_client": ["android_vr"]},
 }
+
+# yt-dlp does not ask the PO-token server for android_vr's download ("GVS") token,
+# so its media fetch gets a 403 (learn.md section 13). We fetch one ourselves.
+_GVS_TOKEN_TIMEOUT_S = 10
+
+
+def fetch_gvs_po_token(video_id: str) -> str | None:
+    """Ask the PO-token server for a download token bound to *video_id*.
+
+    Returns ``None`` (and logs a warning) when the server is not configured or
+    fails, so the caller can carry on without a token instead of failing the job.
+    A token takes ~0.01 s to mint and is valid for hours; one per attempt is fine.
+    """
+    if not _POT_PROVIDER_BASE_URL:
+        return None
+    try:
+        req = urllib.request.Request(
+            f"{_POT_PROVIDER_BASE_URL.rstrip('/')}/get_pot",
+            data=json.dumps({"content_binding": video_id}).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req, timeout=_GVS_TOKEN_TIMEOUT_S) as resp:
+            token = json.load(resp).get("poToken")
+        return token or None
+    except Exception as exc:
+        logger.warning(f"Could not fetch a PO token for {video_id}: {exc}")
+        return None
+
+
+def _youtube_video_id(url: str | None) -> str | None:
+    """The video id in a YouTube URL, or ``None`` when there isn't one."""
+    try:
+        return YoutubeIE.extract_id(url) if url else None
+    except Exception:
+        return None
+
 
 _WEB_EMBEDDED_EXTRACTOR_ARGS: dict = {
     "youtube": {
@@ -217,6 +253,17 @@ def _build_ydl_opts(
         _WEB_EMBEDDED_EXTRACTOR_ARGS if client == "web_embedded"
         else _ANDROID_VR_EXTRACTOR_ARGS
     )
+    if client == "android_vr" and _is_youtube(url):
+        video_id = _youtube_video_id(url)
+        token = fetch_gvs_po_token(video_id) if video_id else None
+        if token:
+            # copy: the module-level dict is shared and must stay token-free
+            extractor_args = {
+                "youtube": {
+                    **_ANDROID_VR_EXTRACTOR_ARGS["youtube"],
+                    "po_token": [f"android_vr.gvs+{token}"],
+                }
+            }
 
     opts: dict = {
         "outtmpl": str(Path(workspace_dir) / "input.%(ext)s"),
