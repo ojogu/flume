@@ -42,6 +42,8 @@ COPY --from=builder /app/celery_app ./celery_app
 # Readiness check reads the expected migration head from these.
 COPY --from=builder /app/alembic.ini ./alembic.ini
 COPY --from=builder /app/migrations ./migrations
+# One-off maintenance scripts (backfills), run with `python -m scripts.<name>`.
+COPY --from=builder /app/scripts ./scripts
 
 
 
