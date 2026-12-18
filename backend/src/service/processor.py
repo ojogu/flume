@@ -57,6 +57,16 @@ _MEME_BACKGROUND_COLOR = "white"
 _GIF_MAX_WIDTH = 576
 
 
+def _fit_scale(width: int, height: int) -> str:
+    """scale filter that fits the video inside width x height and keeps both sides even.
+
+    ``force_original_aspect_ratio=decrease`` alone can produce an odd side (a 960x950 source
+    fitted into 480x480 becomes 480x475), which libx264 rejects. ``force_divisible_by=2``
+    rounds the fitted size to an even number.
+    """
+    return f"scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2"
+
+
 class ProcessorService:
     """FFmpeg execution service. Each operation is a private method that builds an FFmpeg command, runs it via ``_run_ffmpeg``, and on success attaches an ``Artifact`` built from the output file. ``execute_operation`` is the single public entry point used by the ``jobs.media.execute`` Celery task."""
 
@@ -77,6 +87,12 @@ class ProcessorService:
         "join": "_join",
         "meme": "_meme",
     }
+
+    # Operations that re-encode video with libx264, which cannot encode odd-sized frames.
+    # join pads every clip to an even box, and gif/thumbnail/extract_audio/mute never use libx264.
+    _EVEN_INPUT_OPS: ClassVar[frozenset[str]] = frozenset(
+        {"trim", "cut", "compress", "resize", "transcode", "watermark", "subtitle", "meme"}
+    )
 
     def __init__(self, db: AsyncSession):
         self.db = db
@@ -110,11 +126,70 @@ class ProcessorService:
 
         handler = getattr(self, handler_name)
 
+        if self._needs_even_input(operation, params, input_path):
+            input_path, failure = await self._ensure_even_input(
+                input_path, workspace, job_id, step_index, operation, params
+            )
+            if failure is not None:
+                return failure
+
         logger.info(
             f"Executing operation '{operation}' for job {job_id_str} step {step_index} "
             f"— input={input_path}, workspace={workspace}"
         )
         return await handler(input_path, workspace, job_id, step_index, operation, params)
+
+    def _needs_even_input(self, operation: str, params: dict, input_path: str) -> bool:
+        """True when this operation will encode the input with libx264."""
+        if operation not in self._EVEN_INPUT_OPS:
+            return False
+        if operation == "transcode":
+            return params.get("format") == "mp4"  # webm (vp9) and mov (qtrle) accept odd sizes
+        if operation == "meme":
+            # meme keeps the input's extension; only mp4 is encoded by libx264 (not gif/webm/images)
+            return Path(input_path).suffix.lower() == ".mp4"
+        return True
+
+    async def _ensure_even_input(
+        self,
+        input_path: str,
+        workspace: Path,
+        job_id: uuid.UUID,
+        step_index: int,
+        operation: str,
+        params: dict,
+    ) -> tuple[str, ProcessResult | None]:
+        """Make an odd-sized source safe for libx264. Returns ``(path, failure)``.
+
+        Even-sized or non-video input is returned unchanged (no extra encode). Otherwise the
+        odd row/column is cropped off into ``step_{n}_even.mp4``. Crop removes at most one pixel
+        and does not resample, unlike scaling.
+        """
+        media = probe_media(input_path)
+        if media.video_codec is None or media.width is None or media.height is None:
+            return input_path, None
+        if media.width % 2 == 0 and media.height % 2 == 0:
+            return input_path, None
+
+        logger.info(
+            f"[{operation}] job={job_id} step={step_index} — source is {media.width}x{media.height}, "
+            "cropping to even dimensions for libx264"
+        )
+        even_path = str(workspace / f"step_{step_index}_even.mp4")
+        cmd = [
+            "ffmpeg", "-y",
+            "-i", input_path,
+            "-vf", "crop=trunc(iw/2)*2:trunc(ih/2)*2",
+            "-c:v", "libx264",
+            "-crf", "18",
+            "-preset", "veryfast",
+            "-c:a", "aac",
+            even_path,
+        ]
+        result = await self._run_ffmpeg(cmd, operation, params, input_path, even_path, job_id, step_index)
+        if not result.success:
+            return input_path, result
+        return even_path, None
 
     # ── Operations ──────────────────────────────────
 
@@ -436,7 +511,7 @@ class ProcessorService:
             dims = ensure_even(get_dimensions(ar, resolution))
             width, height = dims["width"], dims["height"]
             cmd.extend([
-                "-vf", f"scale={width}:{height}:force_original_aspect_ratio=decrease",
+                "-vf", _fit_scale(width, height),
             ])
 
         cmd.extend([
@@ -484,8 +559,9 @@ class ProcessorService:
 
         # Case 1: explicit width/height (escape hatch)
         if width is not None or height is not None:
-            width = width or -1
-            height = height or -1
+            # -2 (not -1) keeps the free side even, which libx264 requires
+            width = width or -2
+            height = height or -2
         # Case 2: orientation + resolution — lookup directly
         elif orientation and resolution:
             dims = ensure_even(get_dimensions(orientation, resolution))
@@ -529,7 +605,7 @@ class ProcessorService:
         cmd = [
             "ffmpeg", "-y",
             "-i", input_path,
-            "-vf", f"scale={width}:{height}:force_original_aspect_ratio=decrease",
+            "-vf", _fit_scale(width, height),
             "-c:v", "libx264",
             "-c:a", "aac",
             output_path,
@@ -595,7 +671,7 @@ class ProcessorService:
             dims = ensure_even(get_dimensions(ar, resolution))
             width, height = dims["width"], dims["height"]
             cmd.extend([
-                "-vf", f"scale={width}:{height}:force_original_aspect_ratio=decrease",
+                "-vf", _fit_scale(width, height),
             ])
 
         cmd.extend([
