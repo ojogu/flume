@@ -52,6 +52,10 @@ class Config(BaseSettings):
     # default: 2 GB
     max_download_size_bytes: int = 2_147_483_648
 
+    # hard limit on user-uploaded files fetched back from R2 (bytes).
+    # default: 3 GB
+    max_upload_size_bytes: int = 3_221_225_472
+
     # ── CDN / output delivery ───────────────────────────────────────────────
     # Base URL for user-facing CDN endpoints (no trailing slash).
     # Used to construct output_url on artifacts and to redirect download requests.

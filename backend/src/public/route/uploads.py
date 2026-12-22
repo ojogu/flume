@@ -16,7 +16,7 @@ from src.utils.response import success
 
 upload_route = APIRouter(prefix="/uploads", tags=["uploads"])
 
-WEB_SESSION_MAX_UPLOAD_BYTES = 100 * 1024 * 1024  # 100 MB
+WEB_SESSION_MAX_UPLOAD_BYTES = 3 * 1024 * 1024 * 1024  # 3 GB
 
 
 @upload_route.post("/presign", status_code=status.HTTP_201_CREATED)
@@ -28,7 +28,7 @@ async def presign_upload(
     api_key: ApiKey = Depends(get_api_key_from_header),
     upload_service: UploadService = Depends(get_upload_service),
 ):
-    # Session key file size limit: 100 MB
+    # Session key file size limit: 3 GB
     if (
         api_key.key_prefix.startswith(f"{WEB_SESSION_KEY_PREFIX}_")
         and body.file_size
@@ -37,7 +37,7 @@ async def presign_upload(
         return JSONResponse(
             content={
                 "status": "error",
-                "message": "File too large for anonymous upload. Maximum is 100 MB.",
+                "message": "File too large for anonymous upload. Maximum is 3 GB.",
                 "error_code": "file_too_large",
             },
             status_code=413,
