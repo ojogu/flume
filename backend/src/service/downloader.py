@@ -328,11 +328,12 @@ def _get_file_size(path: str) -> int:
     return os.stat(path, follow_symlinks=True).st_size
 
 
-def assert_size_under_limit(path: str) -> None:
-    """Raise ValueError if file exceeds the configured max download size."""
+def assert_size_under_limit(path: str, limit: int | None = None) -> None:
+    """Raise ValueError if file exceeds ``limit`` (default: the max download size)."""
+    limit = limit or config.max_download_size_bytes
     size = _get_file_size(path)
-    if size > config.max_download_size_bytes:
-        limit_mb = config.max_download_size_bytes / (1024 * 1024)
+    if size > limit:
+        limit_mb = limit / (1024 * 1024)
         actual_mb = size / (1024 * 1024)
         logger.warning(f"File size {actual_mb:.1f} MB exceeds limit {limit_mb:.1f} MB")
         raise ValueError("Downloaded file exceeds size limit")

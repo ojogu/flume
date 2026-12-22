@@ -314,7 +314,7 @@ async def _download_upload_source(job, workspace: Path) -> "DownloadResult":
             async for chunk in response.aiter_bytes():
                 f.write(chunk)
 
-    assert_size_under_limit(local_path)
+    assert_size_under_limit(local_path, config.max_upload_size_bytes)
 
     artifact = build_artifact_from_local(
         local_path,
@@ -357,7 +357,7 @@ async def _download_r2_object(object_key: str, workspace: Path, filename: str) -
             async for chunk in response.aiter_bytes():
                 f.write(chunk)
 
-    assert_size_under_limit(local_path)
+    assert_size_under_limit(local_path, config.max_upload_size_bytes)
     logger.info(f"R2 download complete — {object_key} -> {local_path}")
     return local_path
 

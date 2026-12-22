@@ -6,7 +6,7 @@ import { useWebStore } from '@/stores/webStore'
 import { uploadFile } from '@/lib/web'
 import { cn } from '@/lib/utils'
 
-const MAX_ANON_BYTES = 100 * 1024 * 1024
+const MAX_ANON_BYTES = 3 * 1024 * 1024 * 1024
 
 export function SourceInput() {
   const {
@@ -30,7 +30,7 @@ export function SourceInput() {
       setUploadError(null)
 
       if (file.size > MAX_ANON_BYTES) {
-        setUploadError('File too large. Maximum for anonymous upload is 100 MB.')
+        setUploadError('File too large. Maximum for anonymous upload is 3 GB.')
         return
       }
 
@@ -151,7 +151,7 @@ export function SourceInput() {
               <p className="text-sm text-[var(--text-secondary)]">
                 Drop a file here or click to browse
               </p>
-              <p className="text-xs text-[var(--text-muted)]">Max 100 MB</p>
+              <p className="text-xs text-[var(--text-muted)]">Max 3 GB</p>
             </div>
           )}
           <input
