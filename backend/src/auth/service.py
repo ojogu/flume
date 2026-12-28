@@ -2,6 +2,7 @@
 # Creates and decodes access/refresh JWT tokens. AccessTokenBearer and
 # RefreshTokenBearer are FastAPI dependencies that enforce token type per route.
 
+import math
 import uuid
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
@@ -198,14 +199,26 @@ class AuthService:
             status_code=302,
         )
 
-    async def blacklist_refresh_token(self, jti: str) -> None:
-        """Blacklist a refresh token in Redis to prevent reuse."""
+    @staticmethod
+    def _seconds_until_expiry(token_details: dict) -> int:
+        """Seconds left on a token. A revoked token stays blacklisted this long.
+
+        At least 1, because Redis rejects a zero or negative TTL.
+        """
+        now = datetime.now(timezone.utc).timestamp()
+        return max(1, math.ceil(token_details["exp"] - now))
+
+    async def blacklist_refresh_token(self, token_details: dict) -> None:
+        """Blacklist a refresh token in Redis until it expires, to prevent reuse."""
         from src.utils.redis import key_exist, set_cache
 
+        jti = token_details["jti"]
         if await key_exist(key=str(jti)):
             raise InvalidToken("Refresh token has been revoked")
 
-        await set_cache(key=str(jti), data="", ttl=config.refresh_token_expiry)
+        await set_cache(
+            key=str(jti), data="", ttl=self._seconds_until_expiry(token_details)
+        )
         logger.info(f"Token {jti} blacklisted")
 
     async def rotate_refresh_tokens(self, token_details: dict) -> TokenPairResponse:
@@ -230,7 +243,9 @@ class AuthService:
             expiry=timedelta(days=config.refresh_token_expiry),
         )
 
-        await set_cache(key=str(jti), data="", ttl=config.refresh_token_expiry)
+        await set_cache(
+            key=str(jti), data="", ttl=self._seconds_until_expiry(token_details)
+        )
         logger.info(f"Token {jti} rotated and old token blacklisted")
         return TokenPairResponse(access_token=access, refresh_token=refresh)
 
