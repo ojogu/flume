@@ -1,106 +1,117 @@
 # yt-dlp Layer
 
-Core download layer that wraps yt-dlp to handle media extraction across supported platforms. Outputs structured artifacts consumed by the FFmpeg pipeline.
+Fetches source media from other platforms and hands the pipeline a file with
+structured metadata. It lives in `backend/src/service/downloader.py` and runs only
+in Celery workers, never in the API process.
 
-## Supported Platforms
+It does three things:
 
-- YouTube (videos, playlists, post-stream VODs, channels)
-- Instagram
-- TikTok
-- Twitter/X
-- Facebook
-- Vimeo
-- Dailymotion
-- Twitch (VODs)
-- Reddit
+| Function | Purpose |
+|----------|---------|
+| `extract_info()` | Read metadata without downloading |
+| `download()` | Fetch one media item into the job's workspace |
+| `build_artifact()` | Turn the result into the `Artifact` the pipeline uses |
 
-yt-dlp supports ~1500 extractors, but platform breakage is common. A `/platforms` public endpoint returns a curated list of actively tested platforms rather than the raw extractor list. This list is maintained via periodic real-URL test runs. Entries include: name, base URL pattern, supported content types (single video, playlist, VOD), and known limitations.
+## Supported platforms
 
-## Pipeline Phases
+yt-dlp has well over a thousand extractors, but sites break often. Flume keeps its
+own curated list in the `platforms` table, managed by admins and published at
+`GET /v1/utils/platforms`. The orchestrator checks the detected platform against it
+and fails the job if it is missing or switched off, so a broken site can be
+disabled without a deploy.
 
-### 1. URL Validation
+## From URL to artifact
 
-yt-dlp handles redirects, partial links, and video ID resolution. No custom URL parsing needed. A lightweight platform detection check can reject unsupported platforms early.
+### 1. Metadata and content type
 
-### 2. Content Type Detection
+`extract_info()` keeps about 15 of the 100 or more fields yt-dlp returns.
 
-Three content types:
+| Content | Handling |
+|---------|----------|
+| Single video | One job |
+| Playlist | One parent, one child job per selected entry |
+| One post with several media at the same URL | One job, using the first entry |
 
-- **Single video** — routes to a direct job
-- **Playlist** — routes to a fan-out job (1 parent → N children)
-- **Post-stream VOD** — treated as single video
+Metadata is saved on the job before the download starts, so the API can show a
+title and thumbnail straight away.
 
-Active livestreams are rejected with "not supported" (deferred to v2).
+### 2. Format
 
-### 3. Metadata Extraction
+The caller may ask for `best` (default), `smallest`, `480p`, `720p`, `1080p` or
+`4k`. Audio sources accept only `best` and `smallest`. A resolution is a maximum:
+`720p` means the best stream at or below 720 lines. Streams are merged into MP4
+where possible.
 
-Extract full metadata from the source without downloading. For playlists, returns a parent object with an `entries` list. For single videos, returns a flat object.
+### 3. Download
 
-The extracted metadata must contain ≥80% of what the FFmpeg layer needs. FFmpeg reads from the artifact metadata — it never runs `ffprobe` on the downloaded file.
+- Other sites get one attempt. YouTube tries several player clients, below.
+- Files over 2 GB are rejected. Users' own uploads may be up to 3 GB.
+- An optional proxy (`YT_PROXY_URL`) applies to every site.
+- Cookies come from a file. TikTok has its own, separate from YouTube's.
+- If the job is cancelled, a progress hook stops the download.
 
-### 4. Playlist Feature Gating
+### 4. Artifact
 
-| Plan | Max videos per playlist |
-|------|------------------------|
-| Free | 10 |
-| Pro | 40 |
-| Max | 100 |
-
-Checked after metadata extraction, before any job is created. Over-limit requests are rejected immediately with `count` + `limit` in the error response — no truncation, no partial processing.
-
-### 5. Job Creation
-
-**Single video:** one job, one DB write, one queue push.
-
-**Playlist:** fan-out pattern — one parent job spawns N independent child jobs. Each child has its own lifecycle, can fail independently, and produces its own artifacts. Failure in one child does not affect others.
-
-Parent job states: `Spawning → In Progress → Completed | Partial`
-
-Child jobs can be tracked independently via webhook events, polling, or dashboard.
-
-### 6. Codec Selection (Internal Policy)
-
-Not exposed to the API. Default preference: **H.264 for video, AAC for audio** — compatibility first, efficiency second. This ensures the FFmpeg layer can process output cleanly without re-encoding surprises.
-
-### 7. Format Selection (User-Facing)
-
-After metadata extraction, yt-dlp returns available formats. The developer can optionally request a quality preference:
-
-- `best` — highest available resolution (default)
-- `720p`, `1080p`, `480p` — specific target
-- `smallest` — lowest resolution
-
-If the exact resolution is unavailable, pick the closest available option. Never fail the job over format availability.
-
-### 8. Artifact Schema
-
-Contract between the yt-dlp layer and FFmpeg layer. Metadata is extracted once in phase 3 and stored on the artifact. FFmpeg reads from this — never re-inspects the file.
+The contract with the pipeline. Paths point to the local workspace.
 
 ```jsonc
 {
-  "id": "art_abc123",                                // string
-  "job_id": "job_xyz456",                            // string
+  "id": "art_dQw4w9WgXcQ",
+  "job_id": "…",
   "source": {
-    "platform": "youtube",                          // string
-    "video_id": "dQw4w9WgXcQ",                     // string
-    "url": "https://youtube.com/watch?v=dQw4w9WgXcQ"  // string
+    "platform": "youtube",
+    "video_id": "dQw4w9WgXcQ",
+    "url": "https://youtube.com/watch?v=dQw4w9WgXcQ",
+    "title": "…",
+    "description": "…",
+    "thumbnail": "https://…"
   },
-  "file": {
-    "path": "/artifacts/abc123.mp4",               // string
-    "size_bytes": 52428800,                        // number
-    "container": "mp4"                             // string
-  },
+  "file": { "path": "<workspace>/input.mp4", "size_bytes": 52428800, "container": "mp4" },
   "media": {
-    "duration_seconds": 212,                       // number
-    "width": 1920,                                  // number
-    "height": 1080,                                 // number
-    "fps": 30,                                      // number
-    "video_codec": "h264",                         // string
-    "audio_codec": "aac",                          // string
-    "video_bitrate": 2500000,                      // number
-    "audio_bitrate": 128000                        // number
+    "duration_seconds": 212.0, "width": 1920, "height": 1080, "fps": 30.0,
+    "video_codec": "avc1…", "audio_codec": "mp4a…"
   },
-  "status": "completed",                            // string
-  "created_at": "2026-06-20T12:00:00Z"              // string
+  "status": "completed",
+  "created_at": "2026-06-20T12:00:00Z"
 }
 ```
+
+yt-dlp's metadata can be incomplete, so operations that need exact dimensions or
+duration run `ffprobe` on the file.
+
+## YouTube
+
+YouTube serves different streams depending on which of its apps is asking. yt-dlp
+calls these *clients*. Flume tries them in order and moves on when one fails:
+
+| Order | Client | Notes |
+|-------|--------|-------|
+| 1 | `web_embedded` | Streams up to 1080p. Only works if the owner allows embedding. |
+| 2 | `android_vr` | Fallback. Listings show up to 2160p. |
+
+Both need a **PO token**, which YouTube uses as evidence that the request comes from
+a real app. The `pot-provider` container creates them. yt-dlp requests one itself
+for `web_embedded`, but not for `android_vr` downloads, so Flume fetches that token
+directly. Without it the download returns a 403.
+
+`web_safari` was dropped because it stopped returning downloadable formats. The
+incident is in
+[postmortem 004](../postmortem/004-youtube-no-formats-and-tiktok-private-error.md).
+
+## Errors
+
+Raw yt-dlp errors are logged, and known ones become clear messages for the user.
+
+- **Terminal**, such as a private post: stop, no other client can help.
+- **Display only**, such as embedding disabled or age-restricted: still try the next
+  client, and show this reason if they all fail.
+
+If the last client fails, the formats it was offered are logged too. "Requested
+format is not available" rarely says what actually went wrong.
+
+## Planned, not built
+
+- Playlist size limits by plan (originally 10, 40 and 100 videos).
+- An explicit check that rejects live streams.
+- A preference for H.264 and AAC streams. Today the best available is taken
+  whatever its codec.

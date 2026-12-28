@@ -115,4 +115,4 @@ It is not known how any user ever had a `web` key, since the code could not crea
 
 ---
 
-*Postmortems are blameless. The goal is to understand what happened, not to assign fault. See [docs-info.md](../docs-info.md) for the full documentation guide.*
+*Postmortems are blameless. The goal is to understand what happened, not to assign fault. See [docs/README.md](../README.md) for the full documentation guide.*

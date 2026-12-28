@@ -55,7 +55,7 @@ _AUDIO_FORMAT_MAP: dict[_FormatPreference, str] = {
 # android_vr: needs a GVS PO token that yt-dlp does not request itself; we fetch one per attempt (``fetch_gvs_po_token``). With it, listings show up to 2160p; without it the download 403s. 
 # Fallback.
 # web_safari was dropped: YouTube serves it SABR-only, so it returns no
-#   downloadable formats (yt-dlp issue #12482). See learn.md section 5.
+#   downloadable formats (yt-dlp issue #12482).
 
 _POT_PROVIDER_BASE_URL = os.environ.get("POT_PROVIDER_BASE_URL", "")
 
@@ -66,7 +66,7 @@ _ANDROID_VR_EXTRACTOR_ARGS: dict = {
 }
 
 # yt-dlp does not ask the PO-token server for android_vr's download ("GVS") token,
-# so its media fetch gets a 403 (learn.md section 13). We fetch one ourselves.
+# so its media fetch gets a 403. We fetch one ourselves.
 _GVS_TOKEN_TIMEOUT_S = 10
 
 

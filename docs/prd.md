@@ -1,5 +1,8 @@
 # Flume — Product Requirements Document
 
+> **Original vision, May 2026.** Kept as a record of the plan. Some of it was never
+> built or has changed. For how Flume works today, see [architecture.md](./architecture.md).
+
 **Version:** 1.0  
 **Last Updated:** May 2026  
 **Products:** FlumeAPI (B2B API) · Flume (B2C Chat Interface)  

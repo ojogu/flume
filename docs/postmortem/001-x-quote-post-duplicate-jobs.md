@@ -113,4 +113,4 @@ Times are UTC, taken from the backend and worker logs.
 
 ---
 
-*Postmortems are blameless. The goal is to understand what happened, not to assign fault. See [README](./readme.md) for the full documentation guide.*
+*Postmortems are blameless. The goal is to understand what happened, not to assign fault. See [docs/README.md](../README.md) for the full documentation guide.*

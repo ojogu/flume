@@ -51,4 +51,4 @@ Short, descriptive title of the decision.
 
 ---
 
-*Use this template for every significant technical decision. See [README](./readme.md) for the full documentation guide.*
+*Use this template for every significant technical decision. See [docs/README.md](../README.md) for the full documentation guide.*
