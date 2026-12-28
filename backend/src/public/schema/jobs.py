@@ -15,8 +15,8 @@ from src.schema.download import (
 
 
 class OutputType(str, Enum):
+    """Delivery targets a job can ask for. Add one only when a worker delivers it."""
     GENERATE_DOWNLOAD_LINK = "generate_download_link"
-    UPLOAD = "upload"
 
 
 class SourceObject(BaseModel):
