@@ -111,7 +111,7 @@ async def get_me(user: User = Depends(get_current_user)):
 @auth_route.post("/logout", tags=["auth"])
 async def logout(token_details: dict = Depends(RefreshTokenBearer())):
     """Logout endpoint - invalidates the refresh token by blacklisting it."""
-    await auth_service.blacklist_refresh_token(jti=token_details["jti"])
+    await auth_service.blacklist_refresh_token(token_details)
     return success(message="Logout successful")
 
 
