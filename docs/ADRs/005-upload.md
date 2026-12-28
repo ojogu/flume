@@ -52,4 +52,4 @@ Direct upload scales well for video and audio — no bandwidth passes through ou
 
 ---
 
-*See [README](./readme.md) for the full documentation guide.*
+*See [README](../README.md) for the full documentation guide.*

@@ -115,4 +115,4 @@ Any libx264 encode of an odd-sized 4:2:0 source also fails, whatever the operati
 
 ---
 
-*Postmortems are blameless. The goal is to understand what happened, not to assign fault. See [docs-info.md](../docs-info.md) for the full documentation guide.*
+*Postmortems are blameless. The goal is to understand what happened, not to assign fault. See [docs/README.md](../README.md) for the full documentation guide.*

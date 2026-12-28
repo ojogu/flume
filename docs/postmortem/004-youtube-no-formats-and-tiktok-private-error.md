@@ -233,4 +233,4 @@ So there is a sharp cut-off between about 61 s and 76 s. **Ruled out:** download
 
 ---
 
-*Postmortems are blameless. The goal is to understand what happened, not to assign fault. See [README](./readme.md) for the full documentation guide.*
+*Postmortems are blameless. The goal is to understand what happened, not to assign fault. See [docs/README.md](../README.md) for the full documentation guide.*

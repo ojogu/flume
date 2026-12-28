@@ -1,62 +1,97 @@
 # Architecture
 
-> High-level system design — the conceptual layers, module layout, API surface, and pipeline flow.
+The high-level picture: what Flume is made of, how a job moves through it, and who
+owns what. Start here, then follow the links for detail.
 
 ## What Flume Is
 
-Flume is managed media processing infrastructure surfaced through two interfaces:
+Flume is managed media processing: give it a link or a file and a list of
+operations, and it returns the finished media.
 
-- **FlumeAPI** — a REST API for programmatic media processing
-- **Flume** — a chat-based video editor on Telegram and WhatsApp
+| Surface | Status |
+|---------|--------|
+| **FlumeAPI**, a REST API for developers | Live |
+| **Flume Web**, a browser editor at `/web` | Live |
+| **Dashboard**, for API keys, jobs and webhooks | Live |
+| **Flume Bot**, chat editing on Telegram and WhatsApp | Planned |
 
-## Three-Layer Model
+All of them share one backend.
 
-Flume's operations are classified along two independent axes:
+## Vocabulary
 
-| Layer | Audience | Purpose |
-|-------|----------|---------|
-| **Capability** | Developers | Product taxonomy — what Flume offers (Transform, Extract, Combine, etc.) |
-| **Operation** | Developers + Consumers | Concrete executable operations (trim, resize, thumbnail, etc.) |
-| **Execution** | Pipeline Engine | Validation semantics — how the engine processes artifacts |
+- **Job:** one user request, from submission to completion. It has an ID, an owner
+  and a status.
+- **Pipeline:** the ordered operations inside a job.
+- **Job step:** the execution of one operation, and the artifact it produced.
 
-See [three-layer-architecture.md](./design/three-layer-architecture.md) for the full model.
+One job, one pipeline, many steps. The job is what the user sees; the steps are the
+machinery.
 
-## Tech Stack
+## System Overview
 
-| Component | Technology |
-|---|---|
-| API Framework | FastAPI |
-| Task Queue | Celery + Redis |
-| Video Processing | FFmpeg |
-| Social Downloads | yt-dlp |
-| Storage | Cloudflare R2 (primary) / Amazon S3 (fallback) |
-| Bots | python-telegram-bot, WhatsApp Business API |
-| AI | LLM (intent parsing), Whisper (transcription) |
+```mermaid
+flowchart LR
+  Web["Web app<br/>React"] --> API["API<br/>FastAPI"]
+  Dev["Developer's code"] --> API
+  API --> DB[("PostgreSQL")]
+  API --> Cache[("Redis")]
+  API -->|publish job| MQ["RabbitMQ"]
+  MQ --> W["Celery workers<br/>yt-dlp, FFmpeg"]
+  W --> DB
+  W --> Cache
+  W --> R2[("Cloudflare R2")]
+  W -->|signed webhooks| Dev
+```
+
+| Component | Technology | Role |
+|---|---|---|
+| API | FastAPI | Validates requests, saves jobs, never processes media |
+| Broker | RabbitMQ | Carries tasks to workers |
+| Workers | Celery | Download, process, upload, send webhooks |
+| Cache | Redis | Cancel flags, token blacklist, cached LLM error summaries |
+| Database | PostgreSQL, through PgBouncer | System of record |
+| Storage | Cloudflare R2 | Uploads and finished files |
+| Media | yt-dlp, FFmpeg | Fetching and processing |
+| Frontend | React, Vite | Web app and dashboard |
+| Public docs | Next.js, Fumadocs | `docs-site/` |
+
+RabbitMQ is the broker and Redis is only a cache: see
+[tradeoffs, section 2](./tradeoffs.md).
 
 ## Module Layout
 
 ```
-backend/src/
-├── route/          # FastAPI route handlers (job, upload, auth)
-├── service/        # Business logic (jobs, upload, storage, validation, processor, etc.)
-├── model/          # SQLAlchemy ORM models (job, upload, api key, user)
-├── schema/         # Pydantic request/response schemas
-├── core/           # App config, DI dependencies, exception base
-├── utils/          # Registry, config, logging, DB, Redis, crypto, response helpers
-├── auth/           # Authentication logic
-└── main.py         # FastAPI application entry point
+backend/
+├── src/
+│   ├── main.py        # App entry point, mounts /v1 and /internal
+│   ├── public/        # Routes and schemas for the public API (/v1)
+│   ├── internal/      # Routes and schemas for the dashboard and admin (/internal)
+│   ├── auth/          # Sign-in, JWTs, OAuth, magic link
+│   ├── service/       # Business logic: jobs, validation, downloader, processor, storage
+│   ├── model/         # SQLAlchemy models
+│   ├── schema/        # Shared Pydantic schemas
+│   ├── core/          # Dependencies, email, base exceptions
+│   └── utils/         # Config, operation registry, logging, telemetry, crypto
+├── celery_app/        # Worker tasks and queue config
+├── migrations/        # Alembic
+├── observability/     # Collector, Loki, Tempo, Prometheus and Grafana config
+└── scripts/           # One-off scripts
 ```
 
 ## API Surface
 
-All endpoints are mounted under `/v1` and require an `X-API-Key` header.
+Two sub-apps keep public and internal routes apart, so internal routes never appear
+in the public API spec. The reasoning is in
+[ADR 004](./ADRs/004-internal-vs-public-docs.md).
 
-| Method | Path | Purpose |
-|--------|------|---------|
-| POST | `/v1/job` | Create a media processing job |
-| GET | `/v1/job/{id}` | Get job status and result |
-| POST | `/v1/uploads/presign` | Request a presigned upload URL |
-| POST | `/v1/uploads/{id}/complete` | Confirm an upload landed in R2 |
+| Mount | For | Auth |
+|-------|-----|------|
+| `/v1` | Developers and anonymous web sessions | `X-API-Key` on most routes |
+| `/internal` | Dashboard, signed-in web jobs, admin | JWT, except the sign-in routes |
+| `/health`, `/health/ready` | Liveness and readiness checks | None |
+
+Request and response details live in `docs-site/content/docs/api-reference/`. They
+are not repeated here, so there is one copy to keep correct.
 
 ## Who Owns a Job
 
@@ -80,67 +115,41 @@ Every job and upload has a `user_id` (the owner, required). It may also have an
 
 ## Pipeline Flow
 
-```
-Client → POST /v1/job
-              ↓
-        1. Intake (validation gates)
-              ↓
-        2. Dispatch (enqueue to Celery)
-              ↓
-        3. Execution Loop (Celery worker)
-              ↓
-        4. Completion (process outputs → mark done)
-```
+1. **Intake:** the API runs five validation gates and saves the job as `pending`.
+2. **Dispatch:** the job ID goes to RabbitMQ and the API responds straight away.
+3. **Orchestrate:** a worker reads the source metadata, checks the platform, and
+   splits playlists into child jobs.
+4. **Execute:** the source is downloaded, then each operation runs in order. Files
+   between steps stay on local disk.
+5. **Complete:** the final file goes to R2, the job becomes `succeeded`, and
+   webhooks fire.
 
-### 1. Intake
-
-Five sequential validation gates in `src/service/validation.py`:
-
-| Gate | Check |
-|------|-------|
-| Schema | Request body well-formed, source valid, pipeline non-empty |
-| Registry | Every operation name exists in the registry |
-| Params | Required params present, types match, bounds respected |
-| Type compatibility | Each step's output type matches the next step's input type |
-| Pipeline spec | Build enriched spec with category, capability, input/output types |
-
-Jobs are persisted in `pending` status.
-
-### 2. Dispatch
-
-The job ID is published to Celery + Redis. The API response returns immediately with the job ID and status. All processing is asynchronous.
-
-### 3. Execution Loop
-
-The Celery worker reads the enriched pipeline spec from the job record. It walks steps by index — for each step it fetches the input artifact, dispatches FFmpeg processing, writes the output artifact to R2, and advances to the next step.
-
-### 4. Completion
-
-After the final operation finishes, the job's **outputs** (delivery targets) are processed — generate a presigned download link, upload to a client-specified URL, etc. Then the job is marked `complete`.
+Full detail, including the operation registry and why validation works the way it
+does: [design/pipeline.md](./design/pipeline.md).
 
 ## Upload Flow
 
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant A as API
+  participant R as R2
+  C->>A: POST /v1/uploads/presign
+  A-->>C: Upload ID and presigned URL (1 hour)
+  C->>R: PUT the file
+  C->>A: POST /v1/uploads/{id}/complete
+  A->>R: Check the file exists
+  A-->>C: Confirmed, ready to use in a job
 ```
-POST /v1/uploads/presign  →  PUT <presigned_url>  →  POST /v1/uploads/{id}/complete
-```
 
-1. Client requests a presigned PUT URL (declares filename, content-type, optional size hint)
-2. Client uploads file bytes directly to Cloudflare R2 via the presigned URL
-3. Client confirms the upload — the service verifies the object exists in R2 and transitions status from `pending` to `unattached`
+The file never passes through our server. An upload goes from `pending` to
+`unattached` once confirmed, then `attached` when a job uses it. The reasoning is in
+[ADR 005](./ADRs/005-upload.md) and [tradeoffs, section 12](./tradeoffs.md).
 
-Uploaded files can be referenced as `source.uri` in a job request.
+## Where to Go Next
 
-## Operation Registry
-
-Defined in `src/utils/registry.py`. A hardcoded catalog of 12 operations with:
-
-- **Category** — execution semantics (transformative, combinatory, conversion)
-- **Capability** — product taxonomy (transform, extract, combine, generate)
-- **Input/output types** — artifact type compatibility
-- **Param definitions** — validation rules per parameter
-
-See [operation-registry.md](./design/operation-registry.md) for the full reference, [api-contract.md](./design/api-contract.md) for request/response schemas, and [workflow-orchestrator-pipeline.md](./design/workflow-orchestrator-pipeline.md) for orchestrator internals.
-
----
-
-*See [tradeoffs.md](./tradeoffs.md) for architectural decisions and [three-layer-architecture.md](./design/three-layer-architecture.md) for the capability model.*
+- [design/pipeline.md](./design/pipeline.md): operations, validation and execution
+- [design/yt-dlp-layer.md](./design/yt-dlp-layer.md): downloading, and why YouTube is hard
+- [design/auth.md](./design/auth.md): API keys and dashboard sign-in
+- [design/observability.md](./design/observability.md): logs, traces and metrics
+- [deploy.md](./deploy.md): how code reaches production
