@@ -62,7 +62,7 @@ def configure_structlog() -> None:
     The key pattern: structlog renders nothing itself. It hands off to
     ProcessorFormatter which runs the final renderer per-handler.
     """
-    is_dev = config.app_env
+    is_dev = config.app_env == "dev"
 
     # structlog defers rendering via wrap_for_formatter — each handler's
     # ProcessorFormatter does the final render (console gets colors, file gets JSON)

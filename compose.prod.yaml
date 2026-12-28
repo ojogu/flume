@@ -35,6 +35,8 @@ services:
       - ./backend/logs:/app/logs
       - ./backend/cookies:/app/cookies:rw
     command: uvicorn src.main:app --host 0.0.0.0 --port 5000
+    environment:
+      - APP_ENV=prod
     restart: unless-stopped
     deploy:
       resources:
@@ -67,6 +69,7 @@ services:
     env_file:
       - ./backend/.env
     environment:
+      - APP_ENV=prod
       - CELERY_WORKER=true
       - CELERYD_CONCURRENCY=2
       - GRPC_ENABLE_FORK_SUPPORT=false
@@ -92,6 +95,7 @@ services:
     env_file:
       - ./backend/.env
     environment:
+      - APP_ENV=prod
       - CELERY_WORKER=true
     restart: unless-stopped
     deploy:
@@ -109,6 +113,8 @@ services:
   flower:
     image: ghcr.io/ojogu/flume-backend:${BACKEND_TAG:-main}
     command: celery -A celery_app.celery:bg_task flower --port=5555 --address=0.0.0.0
+    environment:
+      - APP_ENV=prod
     env_file:
       - ./backend/.env
     ports:
