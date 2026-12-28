@@ -97,9 +97,15 @@ An event from call to output:
 
 ### Log level
 
-Known gap: dev and prod currently log the same way. `configure_structlog()` checks
-whether `app_env` is set rather than whether it equals `"dev"`, so production also
-logs at `DEBUG` with coloured output. The intent was `INFO` and no colours.
+| `APP_ENV` | Level | Console colours |
+|-----------|-------|-----------------|
+| `dev` (default) | `DEBUG` | Yes |
+| anything else | `INFO` | No |
+
+`compose.prod.yaml` sets `APP_ENV=prod`. It is not set in `backend/.env`, because the
+dev stack reads that file too.
+
+Never log tokens, sign-in codes or connection URLs. Log an ID or an email instead.
 
 ---
 

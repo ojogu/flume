@@ -191,9 +191,10 @@ belong to an API key, so jobs without one send none.
 The finished file is fetched from `/v1/job/{id}/download`, which redirects to a
 short-lived R2 URL.
 
+Every job gets this link. `generate_download_link` is the only output type; add
+another only together with the worker code that delivers it.
+
 ## Known gaps
 
-- `outputs` is accepted and stored, but no worker reads it. Every job gets a
-  download link; the `upload` output type does nothing yet.
 - `subtitle` with `auto: true` fails, because transcription is not built.
 - A nested object's missing required field is not caught at submission.
