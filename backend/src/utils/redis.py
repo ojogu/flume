@@ -25,7 +25,7 @@ async def setup_redis() -> redis.Redis:
     """
     global _redis
     if _redis is None:
-        logger.info(f"Initializing Redis connection to {REDIS_URL}")
+        logger.info("Initializing Redis connection")
         try:
             _redis = redis.from_url(REDIS_URL, decode_responses=True)
         except Exception as e:

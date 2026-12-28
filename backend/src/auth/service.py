@@ -139,7 +139,7 @@ class AuthService:
             first_name=user_data.get("given_name"),
             last_name=user_data.get("family_name"),
         )
-        logger.info(f"user_data: {user_info}")
+        logger.info(f"Google user verified: {user_info.email}")
 
         existing_user = await user_service.get_user_by_email(email=user_info.email)
 

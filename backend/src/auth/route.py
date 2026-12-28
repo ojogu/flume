@@ -65,7 +65,8 @@ async def oauth(
         logger.info("webhook is ready")
         return {"status": "ready"}
 
-    logger.debug(f"query_params; {dict(request.query_params)}")
+    # Log names only: the values include the one-time sign-in code.
+    logger.debug(f"OAuth callback params: {list(request.query_params.keys())}")
     return await auth_service.handle_google_callback(
         request=request,
         user_service=user_service,

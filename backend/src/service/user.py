@@ -42,7 +42,7 @@ class UserService:
     async def create_user(self, **user_data) -> User:
         """Create a new user."""
         validated_data = CreateUser(**user_data)
-        logger.debug(f"validated data: {validated_data}")
+        logger.debug(f"Creating user, fields: {list(dict(validated_data))}")
 
         new_user = User(**validated_data.model_dump())
         logger.info(f"Creating new user: {new_user.email}, ID: {new_user.id}")
@@ -131,7 +131,7 @@ class UserService:
         )
         token_record = result.scalar_one_or_none()
         if not token_record:
-            logger.warning(f"Invalid or expired magic link token: {token}")
+            logger.warning("Invalid or expired magic link token")
             return None
 
         # One-time use: once consumed, token cannot be replayed
