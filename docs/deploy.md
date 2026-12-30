@@ -22,9 +22,11 @@ Before the cutover, production is the dev `docker-compose.yml` stack running on 
 `deploy.yml` run replaces its app containers (section 6). After that, deploys are automatic
 and `make deploy` must not be used for the app services.
 
-`compose.prod.yaml` replaces only `backend`, `worker`, `beat`, `flower` and `frontend`.
-`cache`, `queue`, the observability stack, `pot-provider` and `docs` keep running from the
-dev compose project `flume`; the prod stack joins its networks (`flume_observability`,
+`compose.prod.yaml` runs `backend`, `worker`, `beat`, `flower`, `frontend`, `cache` (Redis)
+and `queue` (RabbitMQ), all with `restart: unless-stopped` so they return after a reboot.
+The observability stack, `pot-provider` and `docs` keep running from the
+dev compose project `flume`. Do not start `cache` or `queue` from that project on the VPS:
+they would answer to the same names as the prod ones. The prod stack joins its networks (`flume_observability`,
 `flume_app`) and volume (`flume_workspaces`) as external resources.
 
 **Part A: How deploys work**
