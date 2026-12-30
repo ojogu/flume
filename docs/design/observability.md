@@ -1,51 +1,86 @@
 # Observability
 
-How logs, traces and metrics leave the app and reach Grafana.
+How we find out that something is wrong with Flume, and how we work out why.
 
-![High-level diagram](images/image.png)
+**Jarvis tells us, Sentry shows where the time went, StatLite shows the bigger picture.**
 
-| Signal | Source | Stored in |
-|--------|--------|-----------|
-| **Traces** | FastAPI routes, outgoing httpx calls, Celery tasks | Tempo, kept 48 hours |
-| **Metrics** | Auto-instrumentation | Prometheus |
-| **Logs** | structlog and standard logging | Loki |
+## What each service does
 
-Everything goes through the OpenTelemetry Collector. The app knows one address
-(`otel-collector:4317`), so a storage backend can be swapped without touching
-application code.
+| Service | Job | Question it answers | Runs on | Status |
+|---------|-----|---------------------|---------|--------|
+| **Jarvis** | Sends every alert to the Telegram Products topic, plus an 08:30 summary | What needs my attention? | Its own server | Health checks live. Errors, slow requests, disk, memory and reminders planned |
+| **StatLite** | Charts: API traffic, errors, average speed, and the server's CPU, memory and disk | Is this normal? Is it getting worse? | Flume's server | Server charts live. API charts and the public address planned |
+| **Sentry** | Traces: the steps inside a request and how long each took. Also checks the site from outside | Which step was slow? | Sentry, EU region | Planned |
+| **`app.log`** | The full story of each request and job, searched by an agent | What exactly happened? | Flume's server | Live. 30-day rotation planned |
 
-## Setup
+StatLite charts the whole machine because CPU, memory and disk are shared: another
+project filling the disk takes Flume down too. It does not monitor the other projects.
 
-`setup_telemetry()` in `backend/src/utils/telemetry.py` registers the trace, metric
-and log providers. All three export in batches over gRPC.
+## How alerts travel
 
-- **API:** called when `main.py` loads, as service `flume-api`. Each sub-app
-  (`/v1`, `/internal`) is instrumented separately.
-- **Workers:** called in `celery_app/celery.py` when each worker process starts, as
-  service `flume-worker`. It must run **after** Celery forks, because the exporter's
-  background threads do not survive a fork.
+```mermaid
+flowchart LR
+  APP["Flume API and worker"] -->|"errors, slow requests"| LOG["app.log"]
+  LOG --> SCRIPT["Script on Flume's server<br/>groups repeats, strips personal data"]
+  HOST["Containers, health URLs,<br/>disk, memory"] --> SCRIPT
+  SCRIPT -->|"signed HTTPS"| JARVIS["Jarvis"]
+  JARVIS --> TG["Telegram, Products topic"]
+  APP -->|"counts and timings"| STAT["StatLite charts"]
+  APP -->|"sampled traces"| SENTRY["Sentry"]
+  JARVIS -.->|"link"| STAT
+  JARVIS -.->|"link"| SENTRY
+```
 
-There are no hand-written spans or custom metrics.
+There is one route into Jarvis. Nothing depends on Sentry to raise an alert.
 
-| Instrumentor | Captures |
-|--------------|----------|
-| `FastAPIInstrumentor` | Method, route, status code, latency |
-| `HTTPXClientInstrumentor` | Outgoing HTTP calls, as child spans |
-| `CeleryInstrumentor` | Task execution, workers only |
-| `LoggingInstrumentor` | Adds trace context to log records |
+## What raises an alert
 
-The Redis and SQLAlchemy instrumentation packages are installed but not switched
-on, so cache and database calls do not appear as spans.
+| Event | Log level | Alert |
+|-------|-----------|-------|
+| 500 response | Error | Yes |
+| Job or email failure on our side | Error | Yes |
+| API request slower than 3 seconds | Warning, marked as slow | Yes |
+| Container, database, Redis, RabbitMQ or site down | n/a | Yes, with reminders until fixed |
+| Disk or memory nearly full | n/a | Yes, with reminders until fixed |
+| Any 4xx, private video, bad link | Warning | No |
 
-![Auto-instrumentation](images/image-2.png)
+Background jobs are exempt from the 3-second rule. Downloads are slow by nature.
 
-## Data flow
+## Typical workflows
 
-![Observability data flow diagram](images/image-9.png)
+**Something breaks.** Jarvis posts the error with its job or request ID and how many times
+it happened. An agent searches `app.log` for that ID. StatLite shows whether it is a
+one-off or a trend.
 
-The collector config is `backend/observability/otel-collector.yaml`. It limits
-memory, batches, then forwards each signal. Logs also get a `service.environment`
-attribute.
+**Something is slow.** Jarvis posts which request was slow, with a trace link if one was
+recorded. The Sentry trace shows which step took the time. StatLite shows whether the
+server was busy at that moment.
+
+**The server is in trouble.** Jarvis warns about disk or memory. The StatLite charts show
+whether it filled slowly or suddenly. Jarvis reminds until it recovers.
+
+**Nothing is wrong.** Jarvis posts the 08:30 summary. Ask it for Flume's status or the
+charts link at any time.
+
+## Why we chose this
+
+| Chosen | Instead of | Why | What we give up |
+|--------|------------|-----|-----------------|
+| StatLite for charts | Grafana and Prometheus | A few MB of memory instead of about 280 MB for the whole old stack, on a server short of it | Custom queries, exact numbers per endpoint |
+| Sentry for traces | Tempo | Nothing to host, and it can show slow database queries | Only a sample is kept, and data leaves our server |
+| `app.log` searched by an agent | Loki | Nobody searched Loki by hand | A search page |
+| Errors sent to Jarvis from the log | Sentry alerts | Sentry's free plan alerts by email only. This also works when Sentry is down | We maintain a small script |
+| Flume reports its own slow requests | Paying for Sentry's Team plan | Free, and it uses the same route as errors | Alerts say what was slow, not why |
+| Jarvis | A new alert bot | It already watched Flume every 5 minutes and posts to Telegram | Alerts stop if Jarvis's server is down |
+
+If Jarvis's own server goes down, Sentry's outside check still emails us about Flume.
+
+## Rules
+
+- `ERROR` means someone should look at it. Mistakes by users are warnings.
+- Emails, tokens and links are removed before anything goes to Jarvis or Sentry.
+- Flume has its own Sentry project and `SENTRY_DSN`. It shares the free plan's limits with FDS.
+- Without a `SENTRY_DSN`, Sentry is off. That is normal in development.
 
 ---
 
@@ -73,7 +108,7 @@ One processor is newer than the diagrams: `stringify_uuid_values` runs right aft
 |---------|--------|-------------|
 | Console | Readable text | stdout |
 | File | JSON | `backend/logs/app.log` |
-| OTel | Structured | Collector, then Loki |
+| OTel | Structured | Collector, then Loki (old stack) |
 
 structlog does not render anything itself. Each handler has its own formatter,
 which is why the console can be readable while the file stays clean JSON.
@@ -111,10 +146,91 @@ Never log tokens, sign-in codes or connection URLs. Log an ID or an email instea
 
 ## Looking things up
 
-| Tool | Local address | Use it for |
-|------|---------------|------------|
-| Grafana | `http://localhost:3001` | Logs, traces and metrics |
-| Flower | `http://localhost:5555` | Celery tasks. The first tasks of a job use its ID as the task ID. |
+| Tool | Address | Use it for |
+|------|---------|------------|
+| Jarvis | Telegram, Products topic | Alerts and current status |
+| StatLite | `http://localhost:9095` through a tunnel. Planned: `https://status.flume.ojogulabs.xyz`, with a password | Charts |
+| `app.log` | `backend/logs/app.log` on the server | Everything about one job: `grep "<job-id>" backend/logs/app.log` |
+| Flower | `http://localhost:5555` through a tunnel | Celery tasks. The first tasks of a job use its ID as the task ID |
 
-Start from a log line in Loki and follow its `trace_id` to the trace in Tempo. The
-data sources are set up in `backend/observability/grafana-datasources.yaml`.
+---
+
+## StatLite
+
+A small dashboard for the API (health, traffic, errors, average latency) and the
+server (CPU, memory, disk). It runs as its own Compose project, so app deploys do not
+touch it:
+
+```bash
+docker compose -p flume_monitoring -f compose.monitoring.yaml up -d
+```
+
+It has no login, so the port is loopback only. Open it through a tunnel, then browse to
+`http://localhost:9095`:
+
+```bash
+ssh -N -L 9095:127.0.0.1:9095 <user>@<server>
+```
+
+The API serves the numbers at `/statlite/metrics` (`backend/src/utils/statlite.py`).
+Requests that came through Nginx get a 404. The payload is totals only: no paths,
+users, headers or bodies.
+
+- **Health** is `DOWN` when the database, Redis, broker or migrations check fails, or
+  when no Celery worker answers a ping. It refreshes every 30 seconds. R2 is ignored.
+- **Counters are per process.** Running more than one uvicorn worker would break them.
+- **Not covered:** errors with tracebacks, failed jobs, queue depth, swap, and
+  individual containers.
+- StatLite does not send alerts. Jarvis does.
+
+---
+
+## Old stack: Grafana, Prometheus, Loki and Tempo
+
+**Being removed.** Its containers have been stopped since the server rebooted on
+2026-12-29. The code below still runs until the removal step, so it is documented here.
+
+![High-level diagram](images/image.png)
+
+| Signal | Source | Stored in |
+|--------|--------|-----------|
+| **Traces** | FastAPI routes, outgoing httpx calls, Celery tasks | Tempo, kept 48 hours |
+| **Metrics** | Auto-instrumentation | Prometheus |
+| **Logs** | structlog and standard logging | Loki |
+
+Everything goes through the OpenTelemetry Collector. The app knows one address
+(`otel-collector:4317`), so a storage backend can be swapped without touching
+application code.
+
+### Setup
+
+`setup_telemetry()` in `backend/src/utils/telemetry.py` registers the trace, metric
+and log providers. All three export in batches over gRPC.
+
+- **API:** called when `main.py` loads, as service `flume-api`. Each sub-app
+  (`/v1`, `/internal`) is instrumented separately.
+- **Workers:** called in `celery_app/celery.py` when each worker process starts, as
+  service `flume-worker`. It must run **after** Celery forks, because the exporter's
+  background threads do not survive a fork.
+
+There are no hand-written spans or custom metrics.
+
+| Instrumentor | Captures |
+|--------------|----------|
+| `FastAPIInstrumentor` | Method, route, status code, latency |
+| `HTTPXClientInstrumentor` | Outgoing HTTP calls, as child spans |
+| `CeleryInstrumentor` | Task execution, workers only |
+| `LoggingInstrumentor` | Adds trace context to log records |
+
+The Redis and SQLAlchemy instrumentation packages are installed but not switched
+on, so cache and database calls do not appear as spans.
+
+![Auto-instrumentation](images/image-2.png)
+
+### Data flow
+
+![Observability data flow diagram](images/image-9.png)
+
+The collector config is `backend/observability/otel-collector.yaml`. It limits
+memory, batches, then forwards each signal. Logs also get a `service.environment`
+attribute.
