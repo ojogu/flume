@@ -98,6 +98,8 @@ def describe(record: dict) -> dict | None:
     if slow:
         fault["title"] = f"{route} took {record.get('duration_ms', 0) / 1000:.1f}s"
         key = f"slow|{normalise(route)}"
+        if re.fullmatch(r"[0-9a-f]{32}", str(record.get("trace_id"))):
+            fault["trace"] = record["trace_id"]  # Jarvis turns it into a Sentry link
     else:
         trace = str(record.get("exception") or "")
         frames = re.findall(r'File "/app/((?:src|celery_app)/\S+)", line (\d+), in (\S+)', trace)
@@ -207,7 +209,7 @@ def update_notices(state: dict, faults: list[dict], now: float) -> None:
         notices.append({
             "id": f"{key}-{int(now)}", "sent": now, "count": entry["pending"],
             "again": entry["notified"] > 0,
-            **{k: sample.get(k) for k in ("kind", "title", "where", "route", "ref", "at")},
+            **{k: sample.get(k) for k in ("kind", "title", "where", "route", "ref", "at", "trace")},
         })
     if len(due) > MAX_NEW_NOTICES:
         rest = due[MAX_NEW_NOTICES:]

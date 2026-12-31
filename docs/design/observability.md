@@ -10,7 +10,7 @@ How we find out that something is wrong with Flume, and how we work out why.
 |---------|-----|---------------------|---------|--------|
 | **Jarvis** | Sends every alert to the Telegram Products topic, plus an 08:30 summary | What needs my attention? | Its own server | Live |
 | **StatLite** | Charts: API traffic, errors, average speed, and the server's CPU, memory and disk | Is this normal? Is it getting worse? | Flume's server | Live |
-| **Sentry** | Traces: the steps inside a request and how long each took. Also checks the site from outside | Which step was slow? | Sentry, EU region | Planned |
+| **Sentry** | Traces: the steps inside a request and how long each took. Also checks the site from outside | Which step was slow? | Sentry, EU region | Traces live. Outside check planned |
 | **`app.log`** | The full story of each request and job, searched by an agent | What exactly happened? | Flume's server | Live. Rotated daily and kept 30 days by `ops/log_alerts.py` |
 
 StatLite charts the whole machine because CPU, memory and disk are shared: another
@@ -26,7 +26,7 @@ flowchart LR
   SCRIPT -->|"signed HTTPS"| JARVIS["Jarvis"]
   JARVIS --> TG["Telegram, Products topic"]
   APP -->|"counts and timings"| STAT["StatLite charts"]
-  APP -->|"sampled traces"| SENTRY["Sentry"]
+  APP -->|"traces"| SENTRY["Sentry"]
   JARVIS -.->|"link"| STAT
   JARVIS -.->|"link"| SENTRY
 ```
@@ -86,8 +86,11 @@ If Jarvis's own server goes down, Sentry's outside check still emails us about F
 
 - `ERROR` means someone should look at it. Mistakes by users are warnings.
 - Emails, tokens and links are removed before anything goes to Jarvis or Sentry.
+- Sentry gets timings only. `strip_span()` in `backend/src/utils/sentry.py` keeps a short list
+  of allowed fields and drops the rest. Add to that list, never replace it with a block list.
 - Flume has its own Sentry project and `SENTRY_DSN`. It shares the free plan's limits with FDS.
-- Without a `SENTRY_DSN`, Sentry is off. That is normal in development.
+- Sentry is off when `APP_ENV` is `dev` or `SENTRY_DSN` is empty. The dev stack reads the same
+  `.env`, so its key alone must not start it.
 
 ---
 
@@ -224,6 +227,21 @@ users, headers or bodies.
 - **Not covered:** errors with tracebacks, failed jobs, queue depth, swap, and
   individual containers.
 - StatLite does not send alerts. Jarvis does.
+
+---
+
+## Sentry
+
+`init_sentry()` in `backend/src/utils/sentry.py` starts tracing in the API and the worker.
+
+- **What a trace shows:** the request or job, then each database query, Redis call, outgoing
+  request, file storage call and `ffmpeg` run inside it, with how long each took. A job
+  carries on the trace of the request that started it.
+- **Find a job:** search traces for `messaging.message.id:<job id>`.
+- **Not sent:** errors (Jarvis gets those), full links, commands, Redis keys, file names, IP
+  addresses, headers and request bodies. Links are cut down to the site, such as `telegram.org`.
+- **How much:** every request and job except health checks. Set `SENTRY_TRACES_SAMPLE_RATE`
+  below 1 in `backend/.env` if the free plan's 5 million steps a month run low.
 
 ---
 
