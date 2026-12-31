@@ -1,6 +1,6 @@
 # Redis and RabbitMQ in the prod stack
 
-Branch `fix/prod-redis-rabbitmq` (commit `33dab34`).
+Branch `fix/prod-redis-rabbitmq` (commit `33dab34`), merged in PR #20 and deployed on 2026-12-31.
 
 ### 0. Baseline
 No baseline was recorded at the start. Read from `docker inspect` on 2026-12-30:
@@ -25,7 +25,11 @@ Redis and RabbitMQ now run in the prod stack with `restart: unless-stopped` and 
 | | Before | After | Source |
 |---|---|---|---|
 | Downtime after a reboot | ~15 h 48 min | **Not measured** | Before: `docker inspect`. After: time a test reboot, or a Docker daemon restart |
-| Downtime during the move | n/a | **Not measured**, expected to be seconds | Time the deploy step when it runs |
+| Redis gap during the move | n/a | about 2 s | `docker inspect flume_prod-cache-1`: created 08:07:20.9, started 08:07:23.1 UTC. The old container was removed between the two. **Measured** |
+| RabbitMQ gap during the move | n/a | under 30 s | New queue created 08:07:20.9 UTC. The deploy waits for it to be healthy, and the backend was created at 08:07:50.5. **Measured** (upper bound) |
+| Redis data carried over | n/a | 6 keys in the new Redis | `redis-cli dbsize` after the move. **Measured**. The count before was not recorded |
+| Whole deploy, including the move | n/a | 2 min 52 s | GitHub Actions deploy job, 08:06:16 to 08:09:08 UTC, 2026-12-31. **Measured** |
+| Prod health after the move | n/a | all ok | `/health/ready`: db, redis, broker, migrations, r2. **Measured** |
 
 ### 5. Decisions and trade-offs
 1. **Copy Redis data, but require RabbitMQ to be empty.** Redis holds sessions and revoked tokens, which must survive. RabbitMQ data is tied to the node's hostname, so I drain it instead. The deploy can fail and need a re-run.
@@ -36,7 +40,7 @@ Redis and RabbitMQ now run in the prod stack with `restart: unless-stopped` and 
 The reboot showed that half of production lived in the dev project with no restart policy. I now check restart policies for every prod container, not just the app.
 
 ### 7. XYZ summary
-I moved Redis and RabbitMQ into the prod stack with restart policies and a one-time migration that keeps their data safe, after a reboot left them down and stopped job processing for about 16 hours. Recovery time after a reboot is not measured yet.
+I moved Redis and RabbitMQ into the prod stack with restart policies and a one-time migration that keeps their data safe, after a reboot left them down and stopped job processing for about 16 hours. The move itself cost about 2 s of Redis and under 30 s of RabbitMQ downtime. Recovery time after a reboot is not measured yet.
 
 ### Hard interview questions
 1. *Why not copy RabbitMQ's data too?* It is tied to the node's hostname; draining is simpler and loses nothing.
