@@ -11,7 +11,7 @@ How we find out that something is wrong with Flume, and how we work out why.
 | **Jarvis** | Sends every alert to the Telegram Products topic, plus an 08:30 summary | What needs my attention? | Its own server | Health checks live. Errors, slow requests, disk, memory and reminders planned |
 | **StatLite** | Charts: API traffic, errors, average speed, and the server's CPU, memory and disk | Is this normal? Is it getting worse? | Flume's server | Server charts live. API charts and the public address planned |
 | **Sentry** | Traces: the steps inside a request and how long each took. Also checks the site from outside | Which step was slow? | Sentry, EU region | Planned |
-| **`app.log`** | The full story of each request and job, searched by an agent | What exactly happened? | Flume's server | Live. 30-day rotation planned |
+| **`app.log`** | The full story of each request and job, searched by an agent | What exactly happened? | Flume's server | Live. Rotated daily and kept 30 days by `ops/log_alerts.py`, once installed |
 
 StatLite charts the whole machine because CPU, memory and disk are shared: another
 project filling the disk takes Flume down too. It does not monitor the other projects.
@@ -30,6 +30,11 @@ flowchart LR
   JARVIS -.->|"link"| STAT
   JARVIS -.->|"link"| SENTRY
 ```
+
+The script is `ops/log_alerts.py`, run by cron every minute. A repeating fault is one alert,
+then at most one reminder an hour with the count. It sends the error, the code line, and the
+job or request ID, never the full traceback. Jarvis posts new alerts on its 5-minute check.
+Setup is in [deploy.md](../deploy.md).
 
 There is one route into Jarvis. Nothing depends on Sentry to raise an alert.
 

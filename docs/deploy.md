@@ -258,3 +258,22 @@ docker compose -p flume_prod -f .deploy/compose.prod.yaml config   # dry-render 
 3. The web image bakes `VITE_*` values at build time, so a changed API URL needs a rebuild.
 4. `yt-dlp` is installed unpinned in the backend image to track extractor fixes, so two
    builds of the same commit can behave differently.
+
+## Error alerts and log rotation
+
+`ops/log_alerts.py` runs on the VPS host, outside Docker. It sends new errors and slow
+requests to Jarvis, renames `app.log` daily and deletes logs older than 30 days. It uses the
+same secret file as the health checker in `~/product-health`. Cron runs a copy, so switching
+branches in this checkout can't change what runs. Install or update it with:
+
+```bash
+install -m 700 ops/log_alerts.py ~/product-health/log_alerts.py
+```
+
+The crontab line:
+
+```
+* * * * * set -a; . $HOME/.config/product-health/env; set +a; /usr/bin/python3 $HOME/product-health/log_alerts.py --logs $HOME/projects/flume/backend/logs --state $HOME/product-health/log_alerts_state.json >$HOME/product-health/log_alerts.log 2>&1
+```
+
+Add `--dry-run` to see what it would send. Tests: `python3 -m unittest discover ops`.
