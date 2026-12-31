@@ -3,9 +3,10 @@
 
 from celery import Celery
 from celery.schedules import crontab
-from celery.signals import worker_process_init, worker_process_shutdown
+from celery.signals import celeryd_init, worker_process_init, worker_process_shutdown
 from opentelemetry.instrumentation.celery import CeleryInstrumentor
 
+from src.utils.sentry import init_sentry
 from src.utils.telemetry import setup_telemetry
 
 from .celery_config import CeleryConfig
@@ -43,6 +44,12 @@ bg_task.conf.beat_schedule = {
 # Every hour at minute 2,crontab(minute=2),"12:02, 1:02, 2:02..."
 # Every 2 hours,"crontab(hour='*/2', minute=0)","12:00, 2:00, 4:00..."
 # Specific minutes,"crontab(minute='0,15,30,45')",Every quarter hour
+
+
+# Before the worker loads its tasks: Sentry has to wrap them as they are set up.
+@celeryd_init.connect
+def on_worker_start(**_kwargs):
+    init_sentry("flume-worker")
 
 
 @worker_process_init.connect

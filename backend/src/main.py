@@ -28,10 +28,13 @@ from src.utils.db import engine
 from src.utils.exception import register_error_handlers
 from src.utils.log import RequestContextMiddleware, configure_structlog, get_logger
 from src.utils.redis import setup_redis
+from src.utils.sentry import init_sentry
 from src.utils.statlite import StatLiteMiddleware, statlite_metrics
 from src.utils.telemetry import instrument_fastapi_app, setup_telemetry
 
 logger = get_logger(__name__)
+
+init_sentry("flume-api")  # before the apps are created, so it can wrap them
 
 
 # ── Root FastAPI app ───────────────────────────────────────────────────────────

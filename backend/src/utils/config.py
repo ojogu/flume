@@ -25,6 +25,10 @@ class Config(BaseSettings):
     support_to_email: str = "nkangprecious26@gmail.com"
     api_key_prefix:str
     app_env:str = "dev"
+    # Traces of slow requests and jobs. Off when empty, and always off in dev.
+    sentry_dsn: str = ""
+    # Share of requests and jobs traced, 0 to 1. Lower it if the free plan runs out.
+    sentry_traces_sample_rate: float = 1.0
     cloudflare_key: str | None = None
     cloudflare_api_token: str | None = None
     cloudflare_token_value: str | None = None
