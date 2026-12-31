@@ -28,6 +28,16 @@ class DescribeTest(unittest.TestCase):
         slow = la.describe({"level": "warning", "event": "Slow request", "method": "GET",
                             "path": f"/v1/job/{JOB}", "duration_ms": 4210, "request_id": "ab12"})
         self.assertEqual(slow["title"], f"GET /v1/job/{JOB} took 4.2s")
+        self.assertNotIn("trace", slow)
+
+    def test_slow_request_carries_its_trace_id(self):
+        def trace(value):
+            return la.describe({"level": "warning", "event": "Slow request", "method": "GET",
+                                "path": "/v1/root", "duration_ms": 4200, "trace_id": value}).get("trace")
+
+        self.assertEqual(trace("a1" * 16), "a1" * 16)
+        self.assertIsNone(trace(None))
+        self.assertIsNone(trace("https://example.com"))
 
     def test_error_keeps_what_an_agent_needs_to_find_it(self):
         fault = la.describe(error(f"Job {JOB} failed", exception=TRACE.format(n=7)))
