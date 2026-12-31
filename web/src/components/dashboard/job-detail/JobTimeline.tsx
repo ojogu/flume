@@ -18,7 +18,7 @@ export function JobTimeline({ steps }: { steps: JobStep[] }) {
   return (
     <ol className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 sm:p-6" aria-labelledby="processing-steps-heading">
       {steps.map((step, index) => (
-        <JobStepRow key={step.id} step={step} index={index} isLast={index === steps.length - 1} />
+        <JobStepRow key={step.id} step={step} isLast={index === steps.length - 1} />
       ))}
     </ol>
   )

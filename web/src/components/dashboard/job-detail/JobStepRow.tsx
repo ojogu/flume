@@ -30,11 +30,9 @@ function StepTime({ label, value }: { label: string; value: string }) {
 
 export function JobStepRow({
   step,
-  index,
   isLast,
 }: {
   step: JobStep
-  index: number
   isLast: boolean
 }) {
   const duration = formatStepDuration(step.started_at, step.completed_at)
@@ -49,7 +47,7 @@ export function JobStepRow({
       <div className="min-w-0 space-y-3">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
-            <p className="text-xs font-medium text-[var(--text-muted)]">Step {String(index + 1).padStart(2, '0')} · {formatStepStatus(step.status)}</p>
+            <p className="text-xs font-medium text-[var(--text-muted)]">{formatStepStatus(step.status)}</p>
             <h3 className={cn('mt-1 break-words text-base font-semibold', step.status === 'failed' ? 'text-destructive' : 'text-[var(--text-primary)]')}>
               {formatOperation(step.operation)}
             </h3>

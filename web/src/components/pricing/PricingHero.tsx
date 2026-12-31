@@ -92,7 +92,7 @@ export function PricingHero({ billingPeriod, onBillingPeriodChange }: PricingHer
               )}
             >
               Annual
-              <Badge variant="default" className="text-[10px] px-1.5 py-0 leading-4">
+              <Badge variant="default">
                 Save 20%
               </Badge>
             </button>

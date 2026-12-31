@@ -201,12 +201,12 @@ export function AdminPlatformsPage() {
         <Table>
           <TableHeader>
             <TableRow className="bg-[var(--bg-subtle)] hover:bg-[var(--bg-subtle)] border-none">
-              <TableHead className="flex-1 font-mono text-[10px] uppercase tracking-widest text-[var(--text-muted)]">Name</TableHead>
-              <TableHead className="w-32 font-mono text-[10px] uppercase tracking-widest text-[var(--text-muted)]">Slug</TableHead>
-              <TableHead className="w-40 font-mono text-[10px] uppercase tracking-widest text-[var(--text-muted)]">Types</TableHead>
-              <TableHead className="w-24 font-mono text-[10px] uppercase tracking-widest text-[var(--text-muted)]">Status</TableHead>
-              <TableHead className="w-32 font-mono text-[10px] uppercase tracking-widest text-[var(--text-muted)]">Flags</TableHead>
-              <TableHead className="w-20 text-right font-mono text-[10px] uppercase tracking-widest text-[var(--text-muted)]">Actions</TableHead>
+              <TableHead className="flex-1">Name</TableHead>
+              <TableHead className="w-32">Slug</TableHead>
+              <TableHead className="w-40">Types</TableHead>
+              <TableHead className="w-24">Status</TableHead>
+              <TableHead className="w-32">Flags</TableHead>
+              <TableHead className="w-20 text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -241,26 +241,26 @@ export function AdminPlatformsPage() {
                     </div>
                   </TableCell>
                   <TableCell>
-                    <code className="text-[11px] font-mono text-[var(--text-secondary)] bg-[var(--bg-subtle)] px-1.5 py-0.5 rounded border border-[var(--border-subtle)]">
+                    <code className="text-xs font-mono text-[var(--text-secondary)] bg-[var(--bg-subtle)] px-1.5 py-0.5 rounded border border-[var(--border-subtle)]">
                       {platform.slug}
                     </code>
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-wrap gap-1">
                       {platform.content_types.map(type => (
-                        <Badge key={type} variant="outline" className="text-[10px] h-4 uppercase px-1 tracking-tighter">{type}</Badge>
+                        <Badge key={type} variant="outline" className="capitalize">{type}</Badge>
                       ))}
                     </div>
                   </TableCell>
                   <TableCell>
-                    <Badge variant={platform.is_active ? 'default' : 'secondary'} className="text-[9px] h-4 font-bold uppercase tracking-widest px-1.5">
+                    <Badge variant={platform.is_active ? 'default' : 'secondary'}>
                       {platform.is_active ? 'Active' : 'Off'}
                     </Badge>
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-wrap gap-1">
-                      {platform.requires_login && <Badge className="text-[9px] h-4 bg-orange-500/10 text-orange-600 border-none">Login</Badge>}
-                      {platform.supports_live && <Badge className="text-[9px] h-4 bg-red-500/10 text-red-600 border-none">Live</Badge>}
+                      {platform.requires_login && <Badge variant="outline">Needs login</Badge>}
+                      {platform.supports_live && <Badge variant="outline">Live streams</Badge>}
                     </div>
                   </TableCell>
                   <TableCell className="text-right">
@@ -268,6 +268,7 @@ export function AdminPlatformsPage() {
                       <Button 
                         variant="ghost" 
                         size="icon-sm" 
+                        aria-label={`Edit ${platform.name}`}
                         onClick={() => handleOpenEdit(platform)}
                         className="text-[var(--text-muted)] hover:text-brand hover:bg-brand/10 transition-colors"
                       >
@@ -277,8 +278,9 @@ export function AdminPlatformsPage() {
                         <Button 
                           variant="ghost" 
                           size="icon-sm" 
+                          aria-label={`Deactivate ${platform.name}`}
                           onClick={() => { setPlatformToDeactivate(platform); setShowDeactivateDialog(true); }}
-                          className="text-[var(--text-muted)] hover:text-orange-500 hover:bg-orange-500/10 transition-colors"
+                          className="text-[var(--text-muted)] hover:text-destructive hover:bg-destructive/10 transition-colors"
                         >
                           <PowerOff className="h-3.5 w-3.5" />
                         </Button>
@@ -286,8 +288,9 @@ export function AdminPlatformsPage() {
                         <Button 
                           variant="ghost" 
                           size="icon-sm" 
+                          aria-label={`Activate ${platform.name}`}
                           onClick={() => handleActivate(platform)}
-                          className="text-[var(--text-muted)] hover:text-green-500 hover:bg-green-500/10 transition-colors"
+                          className="text-[var(--text-muted)] hover:text-brand hover:bg-brand/10 transition-colors"
                         >
                           <Power className="h-3.5 w-3.5" />
                         </Button>
@@ -316,15 +319,20 @@ export function AdminPlatformsPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-6 border-y border-[var(--border-subtle)] my-2">
             <div className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-widest px-1">Identity</label>
+                <label htmlFor="platform-name" className="text-sm font-medium">Name</label>
                 <Input 
-                  placeholder="Display Name (e.g. YouTube)" 
+                  id="platform-name"
+                  placeholder="YouTube" 
                   value={formData.name}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormData({...formData, name: e.target.value})}
                   className="bg-[var(--bg-subtle)]"
                 />
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor="platform-slug" className="text-sm font-medium">Slug</label>
                 <Input 
-                  placeholder="slug (e.g. youtube)" 
+                  id="platform-slug"
+                  placeholder="youtube" 
                   value={formData.slug}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
                     const val = e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '')
@@ -334,8 +342,9 @@ export function AdminPlatformsPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-widest px-1">Base URL</label>
+                <label htmlFor="platform-url" className="text-sm font-medium">Base URL</label>
                 <Input 
+                  id="platform-url"
                   placeholder="https://youtube.com" 
                   value={formData.url}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormData({...formData, url: e.target.value})}
@@ -343,10 +352,11 @@ export function AdminPlatformsPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-widest px-1">Listing Priority</label>
+                <label htmlFor="platform-sort" className="text-sm font-medium">Sort order</label>
                 <Input 
+                  id="platform-sort"
                   type="number"
-                  placeholder="Sort order (0-99)"
+                  placeholder="0 to 99"
                   value={formData.sort_order}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormData({...formData, sort_order: parseInt(e.target.value) || 0})}
                   className="bg-[var(--bg-subtle)]"
@@ -355,8 +365,8 @@ export function AdminPlatformsPage() {
             </div>
 
             <div className="space-y-6">
-              <div className="space-y-3">
-                <label className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-widest px-1 block">Behavioral Flags</label>
+              <div role="group" aria-labelledby="platform-flags" className="space-y-3">
+                <p id="platform-flags" className="text-sm font-medium">Behaviour</p>
                 <div className="space-y-3 bg-[var(--bg-subtle)] p-4 rounded-xl border border-[var(--border-subtle)]">
                   <div className="flex items-center gap-3">
                     <Checkbox 
@@ -364,7 +374,7 @@ export function AdminPlatformsPage() {
                       checked={formData.is_active} 
                       onCheckedChange={(checked: boolean | 'indeterminate') => setFormData({...formData, is_active: !!checked})}
                     />
-                    <label htmlFor="is_active" className="text-xs font-semibold cursor-pointer select-none">Platform Enabled</label>
+                    <label htmlFor="is_active" className="text-sm cursor-pointer select-none">Platform Enabled</label>
                   </div>
                   <div className="flex items-center gap-3">
                     <Checkbox 
@@ -372,7 +382,7 @@ export function AdminPlatformsPage() {
                       checked={formData.requires_login} 
                       onCheckedChange={(checked: boolean | 'indeterminate') => setFormData({...formData, requires_login: !!checked})}
                     />
-                    <label htmlFor="requires_login" className="text-xs font-semibold cursor-pointer select-none">Authentication Required</label>
+                    <label htmlFor="requires_login" className="text-sm cursor-pointer select-none">Authentication Required</label>
                   </div>
                   <div className="flex items-center gap-3">
                     <Checkbox 
@@ -380,13 +390,13 @@ export function AdminPlatformsPage() {
                       checked={formData.supports_live} 
                       onCheckedChange={(checked: boolean | 'indeterminate') => setFormData({...formData, supports_live: !!checked})}
                     />
-                    <label htmlFor="supports_live" className="text-xs font-semibold cursor-pointer select-none">Supports Live Streams</label>
+                    <label htmlFor="supports_live" className="text-sm cursor-pointer select-none">Supports Live Streams</label>
                   </div>
                 </div>
               </div>
 
-              <div className="space-y-3">
-                <label className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-widest px-1 block">Content Support</label>
+              <div role="group" aria-labelledby="platform-types" className="space-y-3">
+                <p id="platform-types" className="text-sm font-medium">Content types</p>
                 <div className="flex flex-wrap gap-x-6 gap-y-2 px-1">
                   {CONTENT_TYPES.map(type => (
                     <div key={type} className="flex items-center gap-2">
@@ -401,7 +411,7 @@ export function AdminPlatformsPage() {
                           setFormData({...formData, content_types: updated})
                         }}
                       />
-                      <label htmlFor={`type-${type}`} className="text-[10px] font-mono uppercase font-bold text-[var(--text-secondary)] cursor-pointer select-none">{type}</label>
+                      <label htmlFor={`type-${type}`} className="text-sm capitalize cursor-pointer select-none">{type}</label>
                     </div>
                   ))}
                 </div>
@@ -410,8 +420,9 @@ export function AdminPlatformsPage() {
 
             <div className="md:col-span-2 space-y-4">
               <div className="space-y-1.5">
-                <label className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-widest px-1">Internal Description</label>
+                <label htmlFor="platform-description" className="text-sm font-medium">Internal description</label>
                 <Textarea 
+                  id="platform-description"
                   placeholder="Describe the platform integration..."
                   value={formData.description || ''}
                   onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setFormData({...formData, description: e.target.value})}

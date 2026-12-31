@@ -42,13 +42,13 @@ export function ApiKeySelector() {
     <div className="px-4 mb-6">
       <div className="flex items-center gap-2 text-[var(--text-muted)] mb-1.5 px-1">
         <Key className="h-3 w-3" />
-        <span className="text-[10px] font-bold uppercase tracking-wider">Filter by API Key</span>
+        <span className="text-xs font-medium">Filter by API key</span>
       </div>
       <Select
         value={activeApiKey ?? '__all__'}
         onValueChange={handleValueChange}
       >
-        <SelectTrigger className="w-full bg-[var(--bg-card)] border-[var(--border-subtle)] h-9 text-xs">
+        <SelectTrigger aria-label="Filter by API key" className="w-full bg-[var(--bg-card)] text-sm">
           <SelectValue placeholder="All Keys">
             {activeKeyName || 'All Keys'}
           </SelectValue>

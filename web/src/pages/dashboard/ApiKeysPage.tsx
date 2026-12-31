@@ -168,13 +168,13 @@ export function ApiKeysPage() {
                         <Button
                           variant="outline"
                           size="sm"
-                          className="h-7 text-[10px] uppercase font-bold"
+                         
                           onClick={() => setActiveApiKey(key.id, key.name)}
                         >
                           Activate
                         </Button>
                       ) : (
-                        <Badge className="bg-brand/20 text-brand border-none hover:bg-brand/20 text-[10px] uppercase font-bold tracking-wider h-7">Active</Badge>
+                        <Badge variant="outline">Active</Badge>
                       )}
                       <Button
                         variant="ghost"
@@ -182,6 +182,7 @@ export function ApiKeysPage() {
                         onClick={() => setRevokingId(key.id)}
                         className="text-[var(--text-muted)] hover:text-destructive hover:bg-destructive/10"
                         title="Revoke key"
+                        aria-label={`Revoke ${key.name || key.key_prefix}`}
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>
@@ -213,8 +214,9 @@ export function ApiKeysPage() {
           {!createdKey ? (
             <div className="space-y-6 py-4">
               <div className="space-y-2">
-                <p className="text-sm font-medium text-[var(--text-muted)] px-1">Label</p>
+                <label htmlFor="key-label" className="text-sm font-medium">Label</label>
                 <Input 
+                  id="key-label"
                   placeholder="e.g. Production Web App" 
                   value={newKeyName}
                   onChange={(e) => setNewKeyName(e.target.value)}
@@ -245,15 +247,16 @@ export function ApiKeysPage() {
                   variant="ghost"
                   size="icon-sm"
                   className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-brand"
+                  aria-label={keyCopied ? 'Key copied' : 'Copy key'}
                   onClick={() => copyToClipboard(createdKey.full_key)}
                 >
                   {keyCopied ? <Check className="h-4 w-4 text-brand" /> : <Copy className="h-4 w-4" />}
                 </Button>
               </div>
 
-              <div className="flex items-start gap-3 p-4 bg-orange-500/10 border border-orange-500/20 rounded-xl text-orange-600 dark:text-orange-400">
+              <div className="flex items-start gap-3 p-4 bg-[var(--bg-subtle)] rounded-xl text-[var(--text-primary)]">
                 <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" />
-                <p className="text-xs font-medium leading-relaxed">
+                <p className="text-sm leading-relaxed">
                   Once you close this window, you will never be able to see this key again. Please store it securely in a password manager.
                 </p>
               </div>

@@ -60,11 +60,11 @@ export function PlatformsPage() {
         <Table>
           <TableHeader>
             <TableRow className="bg-[var(--bg-subtle)] hover:bg-[var(--bg-subtle)] border-none">
-              <TableHead className="flex-1 font-mono text-[10px] uppercase tracking-widest text-[var(--text-muted)]">Name</TableHead>
-              <TableHead className="w-32 font-mono text-[10px] uppercase tracking-widest text-[var(--text-muted)]">Slug</TableHead>
-              <TableHead className="w-40 font-mono text-[10px] uppercase tracking-widest text-[var(--text-muted)]">Types</TableHead>
-              <TableHead className="w-24 font-mono text-[10px] uppercase tracking-widest text-[var(--text-muted)]">Status</TableHead>
-              <TableHead className="w-32 font-mono text-[10px] uppercase tracking-widest text-[var(--text-muted)]">Flags</TableHead>
+              <TableHead className="flex-1">Name</TableHead>
+              <TableHead className="w-32">Slug</TableHead>
+              <TableHead className="w-40">Types</TableHead>
+              <TableHead className="w-24">Status</TableHead>
+              <TableHead className="w-32">Flags</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -97,26 +97,26 @@ export function PlatformsPage() {
                     </div>
                   </TableCell>
                   <TableCell>
-                    <code className="text-[11px] font-mono text-[var(--text-secondary)] bg-[var(--bg-subtle)] px-1.5 py-0.5 rounded border border-[var(--border-subtle)]">
+                    <code className="text-xs font-mono text-[var(--text-secondary)] bg-[var(--bg-subtle)] px-1.5 py-0.5 rounded border border-[var(--border-subtle)]">
                       {platform.slug}
                     </code>
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-wrap gap-1">
                       {platform.content_types.map(type => (
-                        <Badge key={type} variant="outline" className="text-[10px] h-4 uppercase px-1 tracking-tighter">{type}</Badge>
+                        <Badge key={type} variant="outline" className="capitalize">{type}</Badge>
                       ))}
                     </div>
                   </TableCell>
                   <TableCell>
-                    <Badge variant={platform.is_active ? 'default' : 'secondary'} className="text-[9px] h-4 font-bold uppercase tracking-widest px-1.5">
+                    <Badge variant={platform.is_active ? 'default' : 'secondary'}>
                       {platform.is_active ? 'Active' : 'Off'}
                     </Badge>
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-wrap gap-1">
-                      {platform.requires_login && <Badge className="text-[9px] h-4 bg-orange-500/10 text-orange-600 border-none">Login</Badge>}
-                      {platform.supports_live && <Badge className="text-[9px] h-4 bg-red-500/10 text-red-600 border-none">Live</Badge>}
+                      {platform.requires_login && <Badge variant="outline">Needs login</Badge>}
+                      {platform.supports_live && <Badge variant="outline">Live streams</Badge>}
                     </div>
                   </TableCell>
                 </TableRow>
