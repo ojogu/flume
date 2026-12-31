@@ -1,6 +1,7 @@
 import logging
 import os
 import sys
+import time
 import uuid
 
 import structlog
@@ -17,6 +18,9 @@ from .config import config
 # ---------------------------------------------------------------------------
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 LOGS_DIR = os.path.join(ROOT_DIR, "logs")
+
+# A request that takes longer than this to answer is logged as slow.
+SLOW_REQUEST_SECONDS = 3.0
 
 
 def stringify_uuid_values(logger, method_name: str, event_dict: dict) -> dict:
@@ -153,10 +157,21 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
             method=request.method,
             path=request.url.path,
         )
+        started = time.perf_counter()
+        status_code = 500  # no response means the app raised
         try:
+            # Returns when the response starts, so a long file download isn't "slow"
             response = await call_next(request)
+            status_code = response.status_code
             return response
         finally:
+            duration = time.perf_counter() - started
+            if duration > SLOW_REQUEST_SECONDS:
+                get_logger(__name__).warning(
+                    "Slow request",
+                    duration_ms=round(duration * 1000),
+                    status_code=status_code,
+                )
             # Clear context so the next request doesn't inherit stale values
             clear_contextvars()
 
