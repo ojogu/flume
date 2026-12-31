@@ -30,7 +30,6 @@ from src.utils.log import RequestContextMiddleware, configure_structlog, get_log
 from src.utils.redis import setup_redis
 from src.utils.sentry import init_sentry
 from src.utils.statlite import StatLiteMiddleware, statlite_metrics
-from src.utils.telemetry import instrument_fastapi_app, setup_telemetry
 
 logger = get_logger(__name__)
 
@@ -102,12 +101,6 @@ def scalar_docs():
 register_error_handlers(public_api)
 register_error_handlers(internal_api)
 
-# ── Telemetry per sub-app ────────────────────────────────────────────────────
-
-instrument_fastapi_app(public_api)
-instrument_fastapi_app(internal_api)
-
-
 # ── OpenAPI export ────────────────────────────────────────────────────────────
 
 def export_openapi_spec() -> None:
@@ -159,8 +152,6 @@ app.add_middleware(
 app.add_middleware(RequestContextMiddleware)
 # Last added runs first, so it sees every response, including unhandled 500s.
 app.add_middleware(StatLiteMiddleware, metrics=statlite_metrics)
-
-setup_telemetry()
 
 # ── Health ────────────────────────────────────────────────────────────────────
 # Liveness: process is up. Restart the container if this fails.

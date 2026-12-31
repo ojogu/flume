@@ -7,8 +7,6 @@ from logging.handlers import WatchedFileHandler
 
 import structlog
 from fastapi import Request
-from opentelemetry._logs import get_logger_provider
-from opentelemetry.sdk._logs import LoggingHandler
 from starlette.middleware.base import BaseHTTPMiddleware
 from structlog.contextvars import bind_contextvars, clear_contextvars
 
@@ -28,10 +26,8 @@ SLOW_REQUEST_SECONDS = 3.0
 def stringify_uuid_values(logger, method_name: str, event_dict: dict) -> dict:
     """Recursively coerce UUID values to str.
 
-    The OTel LoggingHandler ships the structlog event dict as the log body,
-    and its encoder rejects raw ``uuid.UUID`` (including asyncpg's
-    ``pgproto.UUID`` subclass). This processor runs before the stdlib handoff
-    so UUIDs never reach the exporter.
+    JSON has no UUID type, so the file log would otherwise hold ``UUID('...')``
+    and a search for the plain id would miss it.
     """
     def _coerce(value):
         if isinstance(value, uuid.UUID):
@@ -50,7 +46,7 @@ def stringify_uuid_values(logger, method_name: str, event_dict: dict) -> dict:
 # ---------------------------------------------------------------------------
 SHARED_PROCESSORS = [
     structlog.contextvars.merge_contextvars,      # Inject request-scoped context
-    stringify_uuid_values,                        # OTLP exporter rejects raw UUIDs
+    stringify_uuid_values,                        # UUID objects become plain ids
     structlog.stdlib.add_log_level,               # "level": "info"
     structlog.stdlib.add_logger_name,             # "logger": "src.v1.service.user"
     structlog.processors.TimeStamper(fmt="iso"),  # "timestamp": "2026-02-28T..."
@@ -83,10 +79,9 @@ def configure_structlog() -> None:
         cache_logger_on_first_use=True,
     )
 
-    # ── Three output pipelines ──────────────────────────────────────
+    # ── Two output pipelines ──────────────────────────────────────
     # Console: colorful in dev, plain in prod
     # File: always JSON (for log aggregation tools)
-    # OTel: bridges to OpenTelemetry → Loki/Tempo for trace correlation
 
     # --- Console handler ---
     console_formatter = structlog.stdlib.ProcessorFormatter(
@@ -117,17 +112,11 @@ def configure_structlog() -> None:
     file_handler = WatchedFileHandler(os.path.join(LOGS_DIR, "app.log"))
     file_handler.setFormatter(file_formatter)
 
-    # --- OTel handler ---
-    # Re-added explicitly after handlers.clear() to ensure the OTel LoggingHandleris not wiped. 
-    # setup_telemetry() runs at module level before this function, so get_logger_provider() returns the already-registered OTel LoggerProvider.
-    otel_handler = LoggingHandler(logger_provider=get_logger_provider())
-
-    # --- Root logger: wire all three handlers ---
+    # --- Root logger: wire both handlers ---
     root_logger = logging.getLogger()
     root_logger.handlers.clear()  # Remove any handlers added before this call
     root_logger.addHandler(console_handler)
     root_logger.addHandler(file_handler)
-    root_logger.addHandler(otel_handler)
     root_logger.setLevel(logging.DEBUG if is_dev else logging.INFO)
 
     # Quiet noisy third-party loggers
@@ -136,8 +125,6 @@ def configure_structlog() -> None:
     logging.getLogger("httpcore").setLevel(logging.WARNING)
     logging.getLogger("celery").setLevel(logging.WARNING)
     logging.getLogger("amqp").setLevel(logging.WARNING)
-    # The collector is being retired; "can't reach it" is not an app error.
-    logging.getLogger("opentelemetry").setLevel(logging.CRITICAL)
     logging.getLogger("asyncio").setLevel(logging.WARNING)
     logging.getLogger("botocore").setLevel(logging.WARNING)
     print("Handlers:", root_logger.handlers)
