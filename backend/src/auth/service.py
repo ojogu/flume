@@ -75,15 +75,15 @@ class AuthService:
             )
             return token_data
         except jwt.ExpiredSignatureError as e:
-            logger.error(f"token expired for user: {e}", exc_info=True)
+            logger.warning(f"token expired: {e}")
             raise TokenExpired("token has expired")
 
         except jwt.InvalidSignatureError as e:
-            logger.error(f"invalid token signature: {e}", exc_info=True)
+            logger.warning(f"invalid token signature: {e}")
             raise TokenExpired("invalid token signature")
 
         except jwt.PyJWTError as e:
-            logger.error(f"error decoding token: {e}", exc_info=True)
+            logger.warning(f"error decoding token: {e}")
             raise TokenExpired("error decoding token")
 
     @staticmethod

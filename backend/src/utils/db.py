@@ -50,7 +50,8 @@ async def get_async_db_session():
             yield session
             await session.commit()
         except Exception as e:
-            logger.error(f"Database session error: {e}")
+            # Re-raised: the error handler or Celery logs it at the right level.
+            logger.warning(f"Database session rolled back: {type(e).__name__}: {e}")
             await session.rollback()
             raise
         finally:
@@ -76,7 +77,8 @@ async def get_session() -> AsyncGenerator[AsyncSession, None]:
             yield session
             await session.commit()
         except Exception as e:
-            logger.error(f"Database session error: {e}")
+            # Re-raised: the error handler or Celery logs it at the right level.
+            logger.warning(f"Database session rolled back: {type(e).__name__}: {e}")
             await session.rollback()
             raise
         finally:

@@ -92,7 +92,9 @@ def configure_structlog() -> None:
             structlog.dev.ConsoleRenderer(colors=is_dev),  # No colors in prod
         ],
     )
-    console_handler = logging.StreamHandler(sys.stdout)
+    # The real stdout: Celery swaps sys.stdout for a proxy that logs what it is given,
+    # so writing there would log every line a second time as a warning.
+    console_handler = logging.StreamHandler(sys.__stdout__)
     console_handler.setFormatter(console_formatter)
 
     # --- File handler: always clean JSON, never ANSI ---
@@ -126,7 +128,8 @@ def configure_structlog() -> None:
     logging.getLogger("httpcore").setLevel(logging.WARNING)
     logging.getLogger("celery").setLevel(logging.WARNING)
     logging.getLogger("amqp").setLevel(logging.WARNING)
-    logging.getLogger("opentelemetry.instrumentation.celery").setLevel(logging.WARNING)
+    # The collector is being retired; "can't reach it" is not an app error.
+    logging.getLogger("opentelemetry").setLevel(logging.CRITICAL)
     logging.getLogger("asyncio").setLevel(logging.WARNING)
     logging.getLogger("botocore").setLevel(logging.WARNING)
     print("Handlers:", root_logger.handlers)

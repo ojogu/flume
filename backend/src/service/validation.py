@@ -299,5 +299,5 @@ def validate_and_build_pipeline(
     except BadRequest:
         raise
     except Exception as e:
-        logger.error(f"Unexpected validation error: {e}")
+        logger.error(f"Unexpected validation error: {e}", exc_info=True)
         raise BadRequest("Unexpected validation error")
