@@ -73,8 +73,8 @@ charts link at any time.
 
 | Chosen | Instead of | Why | What we give up |
 |--------|------------|-----|-----------------|
-| StatLite for charts | Grafana and Prometheus | A few MB of memory instead of about 280 MB for the whole old stack, on a server short of it | Custom queries, exact numbers per endpoint |
-| Sentry for traces | Tempo | Nothing to host, and it can show slow database queries | Only a sample is kept, and data leaves our server |
+| StatLite for charts | Grafana and Prometheus | About 20 MB of memory instead of about 280 MB for the whole old stack, on a server short of it | Custom queries, exact numbers per endpoint |
+| Sentry for traces | Tempo | Nothing to host, and it can show slow database queries | Timings leave our server, and the free plan has a monthly limit |
 | `app.log` searched by an agent | Loki | Nobody searched Loki by hand | A search page |
 | Errors sent to Jarvis from the log | Sentry alerts | Sentry's free plan alerts by email only. This also works when Sentry is down | We maintain a small script |
 | Flume reports its own slow requests | Paying for Sentry's Team plan | Free, and it uses the same route as errors | Alerts say what was slow, not why |
