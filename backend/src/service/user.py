@@ -55,7 +55,7 @@ class UserService:
         except IntegrityError as e:
             await self.db.rollback()
             if "unique constraint" in str(e).lower():
-                logger.error(f"an error exist: {e}")
+                logger.warning("User already exists")
                 raise AlreadyExistsError()
             else:
                 logger.error(f"Error creating user: {e}")

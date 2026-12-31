@@ -61,7 +61,7 @@ class PageViewService:
             return True
         except Exception as e:
             await self.db.rollback()
-            logger.error(f"Error recording page view: {e}")
+            logger.error(f"Error recording page view: {e}", exc_info=True)
             return False
 
     async def get_stats(self, days: int | None = 30) -> dict:

@@ -304,7 +304,8 @@ class JobService:
             values["completed_at"] = datetime.now(timezone.utc)
         if error:
             values["error"] = error
-            logger.error(f"Job {job_id} failed: {error}")
+            # The caller logs the cause at the right level; this is only the status change.
+            logger.warning(f"Job {job_id} failed: {error}")
 
         # Single guarded UPDATE — atomic against a cancel committing at the same moment.
         stmt = update(Job).where(Job.id == job_id)

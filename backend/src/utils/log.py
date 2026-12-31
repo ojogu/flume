@@ -1,6 +1,7 @@
 import logging
 import os
 import sys
+import time
 import uuid
 
 import structlog
@@ -17,6 +18,9 @@ from .config import config
 # ---------------------------------------------------------------------------
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 LOGS_DIR = os.path.join(ROOT_DIR, "logs")
+
+# A request that takes longer than this to answer is logged as slow.
+SLOW_REQUEST_SECONDS = 3.0
 
 
 def stringify_uuid_values(logger, method_name: str, event_dict: dict) -> dict:
@@ -92,7 +96,9 @@ def configure_structlog() -> None:
             structlog.dev.ConsoleRenderer(colors=is_dev),  # No colors in prod
         ],
     )
-    console_handler = logging.StreamHandler(sys.stdout)
+    # The real stdout: Celery swaps sys.stdout for a proxy that logs what it is given,
+    # so writing there would log every line a second time as a warning.
+    console_handler = logging.StreamHandler(sys.__stdout__)
     console_handler.setFormatter(console_formatter)
 
     # --- File handler: always clean JSON, never ANSI ---
@@ -126,7 +132,8 @@ def configure_structlog() -> None:
     logging.getLogger("httpcore").setLevel(logging.WARNING)
     logging.getLogger("celery").setLevel(logging.WARNING)
     logging.getLogger("amqp").setLevel(logging.WARNING)
-    logging.getLogger("opentelemetry.instrumentation.celery").setLevel(logging.WARNING)
+    # The collector is being retired; "can't reach it" is not an app error.
+    logging.getLogger("opentelemetry").setLevel(logging.CRITICAL)
     logging.getLogger("asyncio").setLevel(logging.WARNING)
     logging.getLogger("botocore").setLevel(logging.WARNING)
     print("Handlers:", root_logger.handlers)
@@ -150,10 +157,21 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
             method=request.method,
             path=request.url.path,
         )
+        started = time.perf_counter()
+        status_code = 500  # no response means the app raised
         try:
+            # Returns when the response starts, so a long file download isn't "slow"
             response = await call_next(request)
+            status_code = response.status_code
             return response
         finally:
+            duration = time.perf_counter() - started
+            if duration > SLOW_REQUEST_SECONDS:
+                get_logger(__name__).warning(
+                    "Slow request",
+                    duration_ms=round(duration * 1000),
+                    status_code=status_code,
+                )
             # Clear context so the next request doesn't inherit stale values
             clear_contextvars()
 

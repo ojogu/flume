@@ -19,19 +19,14 @@ _jinja_env: Environment | None = None
 
 
 def send_email_notification(to_email: str, subject: str, html_content: str) -> dict:
-    try:
-        params: resend.Emails.SendParams = {
-            "from": config.resend_mail,
-            "to": [to_email],
-            "subject": subject,
-            "html": html_content,
-        }
-        email = resend.Emails.send(params)
-        logger.info(f"Email sent to {to_email}: {email}")
-        return email
-    except Exception as e:
-        logger.error(f"Error sending email to {to_email}: {e}")
-        return {"error": str(e)}
+    """Send one email. Raises on failure so the Celery task can retry it."""
+    params: resend.Emails.SendParams = {
+        "from": config.resend_mail,
+        "to": [to_email],
+        "subject": subject,
+        "html": html_content,
+    }
+    return resend.Emails.send(params)
 
 
 

@@ -20,6 +20,7 @@ from src.service.downloader import (
     build_source_meta,
     classify_download_error,
     extract_info,
+    is_user_side_failure,
 )
 from src.service.jobs import JobService
 from src.utils.log import get_logger
@@ -96,7 +97,7 @@ async def _process_job_async(job_id: str):
                         f"Unsupported platform: '{info.platform}'. "
                         f"This platform has not been added to Flume yet."
                     )
-                    logger.error(f"Job {job_id} — {error_msg}")
+                    logger.warning(f"Job {job_id} — {error_msg}")
                     await job_service.set_source_metadata(
                         job.id,
                         {
@@ -126,7 +127,7 @@ async def _process_job_async(job_id: str):
                     error_msg = f"Platform '{info.platform}' is currently disabled."
                     if platform.limitations:
                         error_msg += f" Reason: {platform.limitations}"
-                    logger.error(f"Job {job_id} — {error_msg}")
+                    logger.warning(f"Job {job_id} — {error_msg}")
                     await job_service.set_source_metadata(
                         job.id,
                         {
@@ -180,8 +181,10 @@ async def _process_job_async(job_id: str):
             if await job_service.get_status(job.id) == JobStatus.CANCELLED.value:
                 logger.info(f"Job {job_id} orchestration stopped ({e}) — job was cancelled")
                 return
-            logger.error(f"Orchestration failed for job {job_id}: {e}")
-            logger.exception(f"Orchestration failed for job {job_id}")
+            if is_user_side_failure(e):
+                logger.warning(f"Orchestration failed for job {job_id}: {e}")
+            else:
+                logger.exception(f"Orchestration failed for job {job_id}: {e}")
             user_error = classify_download_error(e) or "Processing failed"
             await job_service.update_status(
                 job.id, JobStatus.FAILED, error=user_error
@@ -287,7 +290,7 @@ def _resolve_selection(parent: Job, info) -> list[int] | None:
     """
     total = info.playlist_count or 0
     if total == 0:
-        logger.error(f"Playlist {parent.id!s} has no entries")
+        logger.warning(f"Playlist {parent.id!s} has no entries")
         return None
 
     if parent.selection:

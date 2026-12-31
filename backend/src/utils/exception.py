@@ -35,6 +35,18 @@ from ..core.exception_base import (
 exception_logger = get_logger(__name__)
 
 
+def log_failure(status_code: int, message: str, exc: Exception) -> None:
+    """Log a failed request: ERROR with a traceback for a 5xx, WARNING for a 4xx.
+
+    ERROR lines alert someone, so a caller's mistake must never be one. The
+    request id, method and path are already on the line (RequestContextMiddleware).
+    """
+    if status_code >= 500:
+        exception_logger.error(message, status_code=status_code, exc_info=exc)
+    else:
+        exception_logger.warning(message, status_code=status_code)
+
+
 # Factory that captures per-exception status_code + initial_detail in a closure,
 # avoiding N nearly-identical handler definitions
 def create_exception_handler(
@@ -43,13 +55,14 @@ def create_exception_handler(
     """Create a standardized exception handler"""
 
     async def exception_handler(request: Request, exc: BaseExceptionClass):
-        request_id = request.headers.get("X-Request-ID", "unknown")
-        exception_logger.error(f"Exception occurred: request_id={request_id}, path={request.url.path}, error={exc}")
+        log_failure(status_code, f"{type(exc).__name__}: {exc}", exc)
 
         # Copy initial detail and override the message dynamically
         response_payload = initial_detail.copy()
-        if exc.message is not None:
-            response_payload["message"] = str(exc.message)
+        # ExternalAPIError has no .message, so don't assume it is there
+        message = getattr(exc, "message", None)
+        if message is not None:
+            response_payload["message"] = str(message)
 
         # Validate the response payload using ErrorResponse schema
         validated_data = ErrorResponse(**response_payload)
@@ -295,8 +308,7 @@ def register_error_handlers(app: FastAPI):
 
     @app.exception_handler(HTTPException)
     async def http_exception_handler(request: Request, exc: HTTPException):
-        request_id = request.headers.get("X-Request-ID", "unknown")
-        exception_logger.error(f"HTTP error: request_id={request_id}, path={request.url.path}, status={exc.status_code}, detail={exc.detail}", exc_info=True)
+        log_failure(exc.status_code, f"HTTP error: {exc.detail}", exc)
         return JSONResponse(
             content={
                 "status": "error",
@@ -330,8 +342,7 @@ def register_error_handlers(app: FastAPI):
             error_details.append(f"{field}: {message}")
 
         error_message = "; ".join(error_details)
-        request_id = request.headers.get("X-Request-ID", "unknown")
-        exception_logger.error(f"Validation error: request_id={request_id}, path={request.url.path}, errors={error_message}")
+        log_failure(422, f"Validation error: {error_message}", exc)
 
         data = [
             {
@@ -355,8 +366,11 @@ def register_error_handlers(app: FastAPI):
 
     @app.exception_handler(ValidationError)
     async def pydantic_validation_error_handler(request: Request, exc: ValidationError):
-        request_id = request.headers.get("X-Request-ID", "unknown")
-        exception_logger.error(f"Pydantic validation error: request_id={request_id}, path={request.url.path}, error={exc}")
+        # Request bodies raise RequestValidationError (above). This one means our own
+        # code built an invalid object, so it is a bug even though the reply is a 422.
+        exception_logger.error(
+            f"Pydantic validation error: {exc.title}", status_code=422, exc_info=exc
+        )
         messages = [e["msg"] for e in exc.errors()]
         return JSONResponse(
             content={
@@ -370,8 +384,7 @@ def register_error_handlers(app: FastAPI):
 
     @app.exception_handler(IntegrityError)
     async def integrity_error_handler(request: Request, exc: IntegrityError):
-        request_id = request.headers.get("X-Request-ID", "unknown")
-        exception_logger.error(f"Integrity error: request_id={request_id}, path={request.url.path}, error={exc}")
+        log_failure(409, f"Integrity error: {exc}", exc)
         return JSONResponse(
             content={
                 "status": "error",
@@ -385,8 +398,7 @@ def register_error_handlers(app: FastAPI):
 
     @app.exception_handler(SQLAlchemyError)
     async def sqlalchemy_error_handler(request: Request, exc: SQLAlchemyError):
-        request_id = request.headers.get("X-Request-ID", "unknown")
-        exception_logger.error(f"Database error: request_id={request_id}, path={request.url.path}, error={exc}")
+        log_failure(500, f"Database error: {type(exc).__name__}", exc)
         return JSONResponse(
             content={
                 "status": "error",
@@ -400,8 +412,7 @@ def register_error_handlers(app: FastAPI):
 
     @app.exception_handler(500)
     async def internal_server_error(request: Request, exc: Exception):
-        request_id = request.headers.get("X-Request-ID", "unknown")
-        exception_logger.error(f"Internal server error: request_id={request_id}, path={request.url.path}, error={exc}", exc_info=True)
+        log_failure(500, f"Internal server error: {type(exc).__name__}: {exc}", exc)
         return JSONResponse(
             content={
                 "status": "error",
