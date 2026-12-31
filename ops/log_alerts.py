@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Send Flume's new errors and slow requests to Jarvis, and rotate app.log.
+"""Send Flume's errors, slow requests and disk/memory warnings to Jarvis, and rotate app.log.
 
 Runs from cron on the host every minute (standard library only). Each run:
   1. rotates app.log once a day and deletes logs older than 30 days
   2. reads the lines added since the last run
   3. groups repeats, so one fault is one notice an hour, not hundreds
   4. removes emails, links, tokens and user input
-  5. sends the last day's notices, signed, to Jarvis's existing health endpoint
+  5. checks whether the server's disk or memory is nearly full
+  6. sends the last day's notices, signed, to Jarvis's existing health endpoint
 
 Every run sends the whole recent list and Jarvis posts the ids it has not seen, so a
 failed send is made up for by the next one.
@@ -40,6 +41,9 @@ KEEP_SECONDS = 24 * 3600  # how long notices are re-sent and faults remembered
 MAX_NEW_NOTICES = 10  # per run; the rest are summed up in one line
 MAX_NOTICES = 60  # Jarvis accepts at most 64 KB
 SLOW_EVENT = "Slow request"
+HOST_HIGH = 90  # percent used that raises a disk or memory warning
+HOST_CLEAR = 85  # and the level that ends it, so a value hovering at 90 alerts once
+HOST_RUNS = 5  # runs in a row above HOST_HIGH: a short memory spike is not a problem
 IGNORED_LOGGERS = ("opentelemetry",)  # the old collector, until its code is removed
 CRASH_COPY_LOGGER = "uvicorn.error"  # repeats a crash our own handler already logged
 
@@ -219,6 +223,33 @@ def update_notices(state: dict, faults: list[dict], now: float) -> None:
     state["notices"] = [n for n in notices if now - n["sent"] < KEEP_SECONDS][-MAX_NOTICES:]
 
 
+# ── Disk and memory ──────────────────────────────────────────────────────────
+
+
+def host_usage() -> dict[str, int]:
+    """Percent used, counted as df does and as memory apps can't get."""
+    disk = shutil.disk_usage("/")
+    fields = dict(line.split(":", 1) for line in Path("/proc/meminfo").read_text().splitlines())
+    total, available = (int(fields[k].split()[0]) for k in ("MemTotal", "MemAvailable"))
+    return {
+        "disk": round(100 * disk.used / (disk.used + disk.free)),
+        "memory": round(100 * (total - available) / total),
+    }
+
+
+def update_host(state: dict, usage: dict[str, int]) -> None:
+    """Track which resources are nearly full. Jarvis sends the alert and the reminders."""
+    host = state.setdefault("host", {})
+    for name, percent in usage.items():
+        entry = host.setdefault(name, {"runs": 0, "high": False})
+        entry["percent"] = percent
+        entry["runs"] = entry["runs"] + 1 if percent >= HOST_HIGH else 0
+        if entry["runs"] >= HOST_RUNS:
+            entry["high"] = True
+        elif percent < HOST_CLEAR:
+            entry["high"] = False
+
+
 # ── Sending ──────────────────────────────────────────────────────────────────
 
 
@@ -263,9 +294,11 @@ def main() -> int:
             if fault:
                 faults.append(fault)
         update_notices(state, faults, now.timestamp())
+        update_host(state, host_usage())
         # "verdict" is required by the endpoint; this feed has none of its own.
         payload = {"product": PRODUCT, "for": "flume", "verdict": "up",
-                   "checked_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "notices": state["notices"]}
+                   "checked_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "notices": state["notices"],
+                   "host": {k: {"percent": v["percent"], "high": v["high"]} for k, v in state["host"].items()}}
         if args.dry_run:
             print(json.dumps(payload, indent=2))
             return 0

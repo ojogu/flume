@@ -261,8 +261,8 @@ docker compose -p flume_prod -f .deploy/compose.prod.yaml config   # dry-render 
 
 ## Error alerts and log rotation
 
-`ops/log_alerts.py` runs on the VPS host, outside Docker. It sends new errors and slow
-requests to Jarvis, renames `app.log` daily and deletes logs older than 30 days. It uses the
+`ops/log_alerts.py` runs on the VPS host, outside Docker. It sends new errors, slow
+requests and disk or memory warnings to Jarvis, renames `app.log` daily and deletes logs older than 30 days. It uses the
 same secret file as the health checker in `~/product-health`. Cron runs a copy, so switching
 branches in this checkout can't change what runs. Install or update it with:
 

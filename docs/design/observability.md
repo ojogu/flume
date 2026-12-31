@@ -34,6 +34,8 @@ flowchart LR
 The script is `ops/log_alerts.py`, run by cron every minute. A repeating fault is one alert,
 then at most one reminder an hour with the count. It sends the error, the code line, and the
 job or request ID, never the full traceback. Jarvis posts new alerts on its 5-minute check.
+It also warns when disk or memory stays at 90% for 5 minutes, until it drops below 85%.
+Jarvis repeats a down or nearly-full alert every 6 hours until it is fixed.
 Setup is in [deploy.md](../deploy.md).
 
 There is one route into Jarvis. Nothing depends on Sentry to raise an alert.
