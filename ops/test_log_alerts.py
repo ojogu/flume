@@ -23,7 +23,6 @@ def error(event="it broke", **extra):
 class DescribeTest(unittest.TestCase):
     def test_only_errors_and_slow_requests_alert(self):
         self.assertIsNone(la.describe({"level": "warning", "event": "Job not found"}))
-        self.assertIsNone(la.describe(error(logger="opentelemetry.exporter.x")))
         self.assertEqual(la.describe(error())["kind"], "error")
         slow = la.describe({"level": "warning", "event": "Slow request", "method": "GET",
                             "path": f"/v1/job/{JOB}", "duration_ms": 4210, "request_id": "ab12"})

@@ -71,10 +71,9 @@ backend/
 │   ├── model/         # SQLAlchemy models
 │   ├── schema/        # Shared Pydantic schemas
 │   ├── core/          # Dependencies, email, base exceptions
-│   └── utils/         # Config, operation registry, logging, telemetry, crypto
+│   └── utils/         # Config, operation registry, logging, tracing, crypto
 ├── celery_app/        # Worker tasks and queue config
 ├── migrations/        # Alembic
-├── observability/     # Collector, Loki, Tempo, Prometheus and Grafana config
 └── scripts/           # One-off scripts
 ```
 
@@ -151,5 +150,5 @@ The file never passes through our server. An upload goes from `pending` to
 - [design/pipeline.md](./design/pipeline.md): operations, validation and execution
 - [design/yt-dlp-layer.md](./design/yt-dlp-layer.md): downloading, and why YouTube is hard
 - [design/auth.md](./design/auth.md): API keys and dashboard sign-in
-- [design/observability.md](./design/observability.md): logs, traces and metrics
+- [design/observability.md](./design/observability.md): logs, traces, charts and alerts
 - [deploy.md](./deploy.md): how code reaches production

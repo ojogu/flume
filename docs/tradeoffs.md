@@ -215,7 +215,7 @@ Earlier names MediaFlow and MediaBot were replaced. Sub-product names should fee
 
 **Decision: Move from the Grafana stack to StatLite (charts), Sentry (traces), Jarvis (alerts) and `app.log` (logs)**
 
-**Status (2026-12-31):** Jarvis, StatLite and `app.log` are live. Sentry is not set up yet. The old containers are stopped, but their code and config are still in the repo and get removed last.
+**Status (2026-12-31):** All four tools are live and the old stack is gone. Its data volumes are still on the server.
 
 **Considered:**
 - **Keep the old stack:** Grafana, Prometheus, Loki, Tempo and an OpenTelemetry Collector, all on Flume's server.
@@ -234,7 +234,7 @@ Earlier names MediaFlow and MediaBot were replaced. Sub-product names should fee
 - The old stack had more detail: custom queries, exact numbers per endpoint, and a page for searching logs. It also used about 280 MB on a server short of memory, and it was five more services to look after.
 - The new setup runs one container on the server, using about 20 MB. In exchange, traces leave our server (timings only, with personal data removed first) and count against a free-plan limit.
 - Errors reach Jarvis through our own script (`ops/log_alerts.py`), not Sentry. Alerts keep working if Sentry is down, but we maintain the script.
-- Alerts depend on Jarvis's server. If it goes down, they stop. Sentry's outside check, once set up, will still email us if Flume is down.
+- Alerts depend on Jarvis's server. If it goes down, they stop. Sentry's outside check still emails us if Flume is down.
 
 **Why the smaller tools:** Nobody searched Loki by hand, and the old stack stayed down after a server reboot on 2026-12-29. What we needed was to be told when something breaks, see charts from a phone, and find the slow step in a request. This does that for far less memory and upkeep.
 

@@ -2,7 +2,7 @@
 #   BACKEND_TAG=sha-<commit> WEB_TAG=sha-<commit> \
 #   docker compose -p flume_prod -f compose.prod.yaml up -d --no-build backend
 #
-# Replaces ONLY: backend, worker, beat, flower, frontend, cache, queue. Everything else (otel, loki, tempo, prometheus, grafana, pot-provider, docs) keeps running from the dev
+# Replaces ONLY: backend, worker, beat, flower, frontend, cache, queue. pot-provider and docs keep running from the dev
 # docker-compose.yml project `flume`, and is reached over that project's networks, which
 # is why the networks below are external. Same host ports as the dev stack, so the
 # Nginx config (/etc/nginx/conf.d/flume.conf) does not change.

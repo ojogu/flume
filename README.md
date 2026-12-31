@@ -52,14 +52,9 @@ flowchart TD
   Workers -->|finished files| R2[("Cloudflare R2")]
   Hook -->|signed events| Dev
 
-  API -.-> OTel["OpenTelemetry Collector"]
-  Workers -.-> OTel
-  OTel -.-> Tempo["Tempo<br/>traces"]
-  OTel -.-> Loki["Loki<br/>logs"]
-  OTel -.-> Prom["Prometheus<br/>metrics"]
-  Tempo -.-> Grafana
-  Loki -.-> Grafana
-  Prom -.-> Grafana
+  API -.->|counts| StatLite["StatLite<br/>charts"]
+  API -.->|traces| Sentry
+  Workers -.->|traces| Sentry
 ```
 
 More in [`docs/architecture.md`](./docs/architecture.md).
@@ -74,7 +69,7 @@ More in [`docs/architecture.md`](./docs/architecture.md).
 | Media | FFmpeg, yt-dlp |
 | Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, shadcn/ui |
 | Docs site | Next.js, Fumadocs |
-| Observability | OpenTelemetry, Grafana, Loki, Tempo, Prometheus |
+| Observability | structlog, StatLite, Sentry |
 | Delivery | Docker Compose, GitHub Actions, GHCR |
 
 ## Run it locally
@@ -123,7 +118,6 @@ migrations you also need [uv](https://docs.astral.sh/uv/).
 | Web app | http://localhost:5174 |
 | API health | http://localhost:5001/health |
 | API docs site | http://localhost:5175/docs |
-| Grafana | http://localhost:3001 |
 | Flower | http://localhost:5555 |
 
 Run `make help` for the other commands.

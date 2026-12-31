@@ -44,7 +44,6 @@ SLOW_EVENT = "Slow request"
 HOST_HIGH = 90  # percent used that raises a disk or memory warning
 HOST_CLEAR = 85  # and the level that ends it, so a value hovering at 90 alerts once
 HOST_RUNS = 5  # runs in a row above HOST_HIGH: a short memory spike is not a problem
-IGNORED_LOGGERS = ("opentelemetry",)  # the old collector, until its code is removed
 CRASH_COPY_LOGGER = "uvicorn.error"  # repeats a crash our own handler already logged
 
 UUID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.I)
@@ -89,8 +88,6 @@ def describe(record: dict) -> dict | None:
     logger = str(record.get("logger", ""))
     slow = event == SLOW_EVENT
     if not slow and record.get("level") not in ("error", "critical"):
-        return None
-    if logger.startswith(IGNORED_LOGGERS):
         return None
 
     route = f"{record.get('method')} {clean(str(record['path']), 120)}" if record.get("path") else ""

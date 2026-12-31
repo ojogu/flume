@@ -1,13 +1,11 @@
 # ── Celery app factory ────────────────────────────────────────────────────────
-# Configures the Celery instance with broker, result backend, queue routing,and beat schedule. OTel instrumentation runs in each worker process via worker_process_init signal (after fork), not at module import time.
+# Configures the Celery instance with broker, result backend, queue routing,and beat schedule.
 
 from celery import Celery
 from celery.schedules import crontab
-from celery.signals import celeryd_init, worker_process_init, worker_process_shutdown
-from opentelemetry.instrumentation.celery import CeleryInstrumentor
+from celery.signals import celeryd_init, worker_process_init
 
 from src.utils.sentry import init_sentry
-from src.utils.telemetry import setup_telemetry
 
 from .celery_config import CeleryConfig
 
@@ -54,14 +52,5 @@ def on_worker_start(**_kwargs):
 
 @worker_process_init.connect
 def on_worker_process_init(**_kwargs):
-    setup_telemetry(service_name="flume-worker")
     from src.utils.log import configure_structlog
     configure_structlog()
-    CeleryInstrumentor().instrument()
-
-
-@worker_process_shutdown.connect
-def on_worker_process_shutdown(**_kwargs):
-    from opentelemetry import metrics, trace
-    metrics.get_meter_provider().shutdown()
-    trace.get_tracer_provider().shutdown()
