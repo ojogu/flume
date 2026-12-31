@@ -37,7 +37,7 @@ export const OPERATIONS: OperationDefinition[] = [
   {
     name: 'download',
     label: 'Download',
-    description: 'Save the source file as-is, no processing.',
+    description: 'Save the original file, unchanged.',
     icon: 'Download',
     category: 'transformative',
     inputTypes: ['video', 'audio'],
@@ -60,7 +60,7 @@ export const OPERATIONS: OperationDefinition[] = [
   {
     name: 'cut',
     label: 'Cut',
-    description: 'Keep multiple segments from a video, removing the rest.',
+    description: 'Keep several parts and remove the rest.',
     icon: 'Scissors',
     category: 'transformative',
     inputTypes: ['video', 'audio'],
@@ -83,7 +83,7 @@ export const OPERATIONS: OperationDefinition[] = [
   {
     name: 'compress',
     label: 'Compress',
-    description: 'Reduce file size while keeping quality.',
+    description: 'Make the file smaller.',
     icon: 'Minimize2',
     category: 'transformative',
     inputTypes: ['video', 'audio'],
@@ -95,8 +95,8 @@ export const OPERATIONS: OperationDefinition[] = [
   },
   {
     name: 'transcode',
-    label: 'Transcode',
-    description: 'Convert to a different video format (MP4, WebM, MOV).',
+    label: 'Change format',
+    description: 'Convert to MP4, WebM or MOV.',
     icon: 'RefreshCw',
     category: 'transformative',
     inputTypes: ['video'],
@@ -109,7 +109,7 @@ export const OPERATIONS: OperationDefinition[] = [
   {
     name: 'resize',
     label: 'Resize',
-    description: 'Change dimensions to fit any platform.',
+    description: 'Change the width, height or shape.',
     icon: 'Maximize2',
     category: 'transformative',
     inputTypes: ['video'],
@@ -125,7 +125,7 @@ export const OPERATIONS: OperationDefinition[] = [
   {
     name: 'watermark',
     label: 'Watermark',
-    description: 'Overlay an image on the video.',
+    description: 'Put your logo or image on the video.',
     icon: 'Droplets',
     category: 'transformative',
     inputTypes: ['video'],
@@ -138,7 +138,7 @@ export const OPERATIONS: OperationDefinition[] = [
   {
     name: 'subtitle',
     label: 'Subtitle',
-    description: 'Burn subtitles into the video.',
+    description: 'Add subtitles from an SRT file.',
     icon: 'Subtitles',
     category: 'transformative',
     inputTypes: ['video'],
@@ -161,7 +161,7 @@ export const OPERATIONS: OperationDefinition[] = [
   {
     name: 'meme',
     label: 'Meme',
-    description: 'Add a text caption band to a video or image.',
+    description: 'Add a caption above or below the picture.',
     icon: 'MessageSquare',
     category: 'transformative',
     inputTypes: ['video', 'audio', 'image'],
@@ -174,7 +174,7 @@ export const OPERATIONS: OperationDefinition[] = [
   {
     name: 'join',
     label: 'Join',
-    description: 'Merge multiple clips into one.',
+    description: 'Put two or more clips into one video.',
     icon: 'Link',
     category: 'combinatory',
     inputTypes: ['video', 'audio'],
@@ -190,7 +190,7 @@ export const OPERATIONS: OperationDefinition[] = [
   },
   {
     name: 'extract_audio',
-    label: 'Extract Audio',
+    label: 'Extract audio',
     description: 'Pull the audio track from any video.',
     icon: 'Music',
     category: 'conversion',
@@ -242,9 +242,9 @@ export function getOperationsByCategory(): Record<string, OperationDefinition[]>
 }
 
 export const CATEGORY_LABELS: Record<string, string> = {
-  transformative: 'Transform',
-  combinatory: 'Combine',
-  conversion: 'Convert',
+  transformative: 'Change the video',
+  combinatory: 'Put clips together',
+  conversion: 'Take something out of it',
 }
 
 export function getDefaultParams(op: OperationDefinition): Record<string, unknown> {
@@ -270,15 +270,166 @@ export function validateRequiredParams(
     if (!field.required) continue
     const val = params[key]
     if (val === undefined || val === null || val === '') {
-      errors.push(`${key} is required`)
+      errors.push(`Fill in “${words(key)}”`)
     }
     if (field.type === 'array') {
       if (Array.isArray(val) && val.length === 0) {
-        errors.push(`${key} must have at least one item`)
+        errors.push(`Add at least one of “${words(key)}”`)
       } else if (key === 'clips' && Array.isArray(val) && val.length < 2) {
-        errors.push(`${key} must have at least two items`)
+        errors.push('Add at least two clips')
       }
     }
   }
   return errors
+}
+
+// ── Plain-language descriptions of a finished or running job ─────────────────
+
+export interface PipelineStepSpec {
+  operation: string
+  params?: Record<string, unknown> | null
+}
+
+/**
+ * Show a time as "0:10" or "1:02:03". The API stores times as seconds even when
+ * the user typed "0:10", so numbers are the normal case here.
+ */
+export function formatTimecode(value: unknown): string | null {
+  if (value === null || value === undefined || value === '') return null
+  const seconds = typeof value === 'number' ? value : Number(value)
+  if (Number.isNaN(seconds)) return String(value)
+  // Round to tenths first, so 59.97 carries over to 1:00 instead of reading 0:60.
+  const tenths = Math.max(0, Math.round(seconds * 10))
+  const whole = Math.floor(tenths / 10)
+  const fraction = tenths % 10
+  const hours = Math.floor(whole / 3600)
+  const mins = Math.floor((whole % 3600) / 60)
+  const secs = String(whole % 60).padStart(2, '0') + (fraction ? `.${fraction}` : '')
+  return hours > 0 ? `${hours}:${String(mins).padStart(2, '0')}:${secs}` : `${mins}:${secs}`
+}
+
+const words = (value: unknown) => String(value).replace(/_/g, ' ')
+
+function describeRange(verb: string, params: Record<string, unknown>): string {
+  const start = formatTimecode(params.start) ?? '0:00'
+  const end = formatTimecode(params.end)
+  return `${verb} from ${start} to ${end ?? 'the end'}`
+}
+
+/** One sentence for one step, written the way you would tell a friend. */
+export function describeOperation(step: PipelineStepSpec): string {
+  const p = step.params ?? {}
+  switch (step.operation) {
+    case 'download':
+      return 'Saved the original file'
+    case 'trim':
+      return describeRange('Trimmed', p)
+    case 'cut': {
+      const segments = Array.isArray(p.segments) ? (p.segments as Record<string, unknown>[]) : []
+      if (segments.length === 0) return 'Kept the parts you chose'
+      const parts = segments.map(
+        (s) => `${formatTimecode(s.start) ?? '0:00'} to ${formatTimecode(s.end) ?? 'the end'}`,
+      )
+      return `Kept ${parts.join(', ')} and removed the rest`
+    }
+    case 'compress': {
+      const quality = p.quality ? ` at ${words(p.quality)} quality` : ''
+      return `Made the file smaller${quality}${p.resolution ? `, ${words(p.resolution)}` : ''}`
+    }
+    case 'transcode': {
+      const format = p.format === 'webm' ? 'WebM' : p.format ? String(p.format).toUpperCase() : 'a new format'
+      return `Converted to ${format}${p.resolution ? ` at ${words(p.resolution)}` : ''}`
+    }
+    case 'resize': {
+      const size =
+        p.width && p.height
+          ? `${p.width} × ${p.height}`
+          : p.width
+            ? `${p.width} pixels wide`
+            : p.height
+              ? `${p.height} pixels tall`
+              : (p.resolution ?? p.preset)
+      const target = [size && words(size), p.orientation && words(p.orientation)].filter(Boolean)
+      return target.length > 0 ? `Resized to ${target.join(', ')}` : 'Resized'
+    }
+    case 'watermark':
+      return p.position ? `Added a watermark, ${words(p.position)}` : 'Added a watermark'
+    case 'subtitle':
+      return 'Added subtitles'
+    case 'mute':
+      return 'Removed the sound'
+    case 'meme':
+      return p.caption ? `Added the caption “${p.caption}”` : 'Added a caption'
+    case 'join': {
+      const count = Array.isArray(p.clips) ? p.clips.length : 0
+      return count > 1 ? `Joined ${count} clips` : 'Joined your clips'
+    }
+    case 'extract_audio':
+      return `Took out the audio${p.format ? ` as ${String(p.format).toUpperCase()}` : ''}`
+    case 'thumbnail': {
+      const at = formatTimecode(p.timestamp)
+      return at ? `Took a picture at ${at}` : 'Took a picture from the video'
+    }
+    case 'gif':
+      return describeRange('Made a GIF', p)
+    default: {
+      const text = words(step.operation)
+      return text.charAt(0).toUpperCase() + text.slice(1)
+    }
+  }
+}
+
+const TO_REQUEST: Record<string, string> = {
+  Saved: 'Save',
+  Trimmed: 'Trim',
+  Kept: 'Keep',
+  Made: 'Make',
+  Converted: 'Convert',
+  Resized: 'Resize',
+  Added: 'Add',
+  Removed: 'Remove',
+  Joined: 'Join',
+  Took: 'Take',
+}
+
+/** "Trimmed from 0:10" becomes "Trim from 0:10", for jobs that have not finished. */
+function asRequest(sentence: string): string {
+  return sentence
+    .replace(/^\w+/, (verb) => TO_REQUEST[verb] ?? verb)
+    .replace(/ and removed the rest$/, ' and remove the rest')
+}
+
+/**
+ * What a job did, or what it was asked to do if it has not finished.
+ * Every job starts by fetching the source. That only matters to the reader when
+ * it is all the job did.
+ */
+export function describeJob(steps: unknown[] | null | undefined, finished = true): string[] {
+  const specs = (steps ?? []) as PipelineStepSpec[]
+  const chosen = specs.filter((s) => s.operation !== 'download')
+  return (chosen.length > 0 ? chosen : specs.slice(0, 1))
+    .map(describeOperation)
+    .map((line) => (finished ? line : asRequest(line)))
+}
+
+const IN_PROGRESS: Record<string, string> = {
+  download: 'Getting your video',
+  trim: 'Trimming it',
+  cut: 'Cutting out the parts you chose',
+  compress: 'Making it smaller',
+  transcode: 'Changing the format',
+  resize: 'Resizing it',
+  watermark: 'Adding the watermark',
+  subtitle: 'Adding the subtitles',
+  mute: 'Removing the sound',
+  meme: 'Adding the caption',
+  join: 'Joining the clips',
+  extract_audio: 'Taking out the audio',
+  thumbnail: 'Taking the picture',
+  gif: 'Making the GIF',
+}
+
+/** What a step is doing right now, for progress lists. */
+export function describeStepInProgress(operation: string): string {
+  return IN_PROGRESS[operation] ?? 'Working on your video'
 }

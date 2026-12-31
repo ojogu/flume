@@ -34,6 +34,7 @@ export interface JobResponse {
   error: string | null
   created_at: string | null
   source_metadata?: Record<string, unknown> | null
+  parent_job_id?: string | null
   // playlist parents only (logged-in endpoints)
   child_count?: number | null
   children_done?: number | null
@@ -138,7 +139,9 @@ export async function getJobForWeb(apiKey: string | null, jobId: string): Promis
     // never resolve it. Clear the job context and let the UI fall back to the
     // home form instead of polling forever.
     if (e instanceof ApiError && (e.statusCode === 404 || e.statusCode === 403)) {
-      useWebStore.getState().resetJob()
+      // Only for the job in progress: opening some other old link must not drop it.
+      const web = useWebStore.getState()
+      if (web.currentJobId === jobId) web.resetJob()
     }
     throw e
   }

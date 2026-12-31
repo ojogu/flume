@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -7,6 +8,8 @@ import {
 } from '@/components/ui/select'
 import { useWebStore } from '@/stores/webStore'
 import { getOperation, type ParamField } from '@/lib/presets'
+import { buttonVariants } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 
 function TimecodeInput({
   value,
@@ -21,13 +24,15 @@ function TimecodeInput({
   label: string
   required?: boolean
 }) {
+  const id = useId()
   return (
     <div className="space-y-1.5">
-      <Label>
+      <Label htmlFor={id}>
         {label}
-        {required && <span className="text-red-500">*</span>}
+        {required && <span className="font-normal text-[var(--text-muted)]">(needed)</span>}
       </Label>
       <Input
+        id={id}
         placeholder={placeholder ?? '0:00'}
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -49,19 +54,22 @@ function EnumSelect({
   label: string
   required?: boolean
 }) {
+  const id = useId()
   return (
     <div className="space-y-1.5">
-      <Label>
+      <Label htmlFor={id}>
         {label}
-        {required && <span className="text-red-500">*</span>}
+        {required && <span className="font-normal text-[var(--text-muted)]">(needed)</span>}
       </Label>
       <Select value={value ?? ''} onValueChange={onChange}>
-        <SelectTrigger className="w-full">
-          <SelectValue placeholder="Select..." />
+        <SelectTrigger id={id} className="w-full">
+          <SelectValue>
+            {(v: string | null) => (v ? v.replace(/_/g, ' ') : 'Choose one')}
+          </SelectValue>
         </SelectTrigger>
         <SelectContent>
           {values.map((v) => (
-            <SelectItem key={v} value={v}>{v}</SelectItem>
+            <SelectItem key={v} value={v}>{v.replace(/_/g, ' ')}</SelectItem>
           ))}
         </SelectContent>
       </Select>
@@ -84,13 +92,15 @@ function NumberInput({
   label: string
   required?: boolean
 }) {
+  const id = useId()
   return (
     <div className="space-y-1.5">
-      <Label>
+      <Label htmlFor={id}>
         {label}
-        {required && <span className="text-red-500">*</span>}
+        {required && <span className="font-normal text-[var(--text-muted)]">(needed)</span>}
       </Label>
       <Input
+        id={id}
         type="number"
         value={value ?? ''}
         min={min}
@@ -128,13 +138,15 @@ function TextInput({
   required?: boolean
   type?: string
 }) {
+  const id = useId()
   return (
     <div className="space-y-1.5">
-      <Label>
+      <Label htmlFor={id}>
         {label}
-        {required && <span className="text-red-500">*</span>}
+        {required && <span className="font-normal text-[var(--text-muted)]">(needed)</span>}
       </Label>
       <Input
+        id={id}
         type={type}
         placeholder={placeholder}
         value={value}
@@ -153,10 +165,11 @@ function BooleanSwitch({
   onChange: (v: boolean) => void
   label: string
 }) {
+  const id = useId()
   return (
     <div className="flex items-center justify-between">
-      <Label>{label}</Label>
-      <Switch checked={value} onCheckedChange={onChange} />
+      <Label htmlFor={id}>{label}</Label>
+      <Switch id={id} checked={value} onCheckedChange={onChange} />
     </div>
   )
 }
@@ -202,7 +215,7 @@ function ArrayField({
     <div className="space-y-2">
       <Label>
         {label}
-        {required && <span className="text-red-500">*</span>}
+        {required && <span className="font-normal text-[var(--text-muted)]">(needed)</span>}
       </Label>
       <div className="space-y-2">
         {items.map((item, idx) => (
@@ -228,6 +241,7 @@ function ArrayField({
               ) : (
                 <Input
                   type="url"
+                  aria-label={`${label} ${idx + 1}`}
                   placeholder={field.items?.placeholder ?? 'https://...'}
                   value={String(item ?? '')}
                   onChange={(e) => updateItem(idx, e.target.value)}
@@ -235,20 +249,26 @@ function ArrayField({
               )}
             </div>
             <button
+              type="button"
               onClick={() => removeItem(idx)}
-              className="mt-6 p-1.5 hover:bg-[var(--bg-subtle)] rounded"
+              aria-label={`Remove ${label.toLowerCase()} ${idx + 1}`}
+              className={cn(
+                buttonVariants({ variant: 'ghost', size: 'icon' }),
+                field.items?.type === 'object' && 'mt-5',
+              )}
             >
-              <Trash2 className="h-4 w-4 text-[var(--text-muted)]" />
+              <Trash2 aria-hidden="true" />
             </button>
           </div>
         ))}
       </div>
       <button
+        type="button"
         onClick={addItem}
-        className="flex items-center gap-1.5 text-sm text-brand hover:text-[var(--accent-hover)] transition-colors"
+        className={buttonVariants({ variant: 'outline' })}
       >
         <Plus className="h-4 w-4" />
-        Add {label.toLowerCase()}
+        Add {label.toLowerCase().replace(/s$/, '')}
       </button>
     </div>
   )
@@ -265,7 +285,7 @@ function ParamFieldRenderer({
   value: unknown
   onChange: (v: unknown) => void
 }) {
-  const label = name.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+  const label = name.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase())
 
   switch (field.type) {
     case 'timecode':
@@ -354,7 +374,7 @@ export function PresetParams() {
   if (entries.length === 0) {
     return (
       <p className="text-sm text-[var(--text-muted)]">
-        No parameters needed for this operation.
+        Nothing to set up for this one.
       </p>
     )
   }
@@ -362,13 +382,15 @@ export function PresetParams() {
   return (
     <div className="space-y-4">
       {entries.map(([key, field]) => (
-        <ParamFieldRenderer
-          key={key}
+        <div key={key} className="space-y-1.5">
+          <ParamFieldRenderer
           name={key}
           field={field}
           value={presetParams[key] ?? field.default}
           onChange={(v) => setPresetParam(key, v)}
-        />
+          />
+          {field.hint && <p className="text-sm text-[var(--text-muted)]">{field.hint}</p>}
+        </div>
       ))}
     </div>
   )

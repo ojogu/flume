@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useWebStore } from '@/stores/webStore'
 import { getJobForWeb, type JobDetailResponse } from '@/lib/web'
 import { getSourceThumbnail } from '@/lib/jobs'
+import { JobThumbnail } from '@/components/web/JobThumbnail'
 
 function getHostname(uri: string): string | null {
   try {
@@ -24,8 +24,6 @@ export function JobSourceCard() {
   const uploadedFile = useWebStore((s) => s.uploadedFile)
   const sourceUri = useWebStore((s) => s.sourceUri)
 
-  const [imgError, setImgError] = useState(false)
-
   const { data: job } = useQuery<JobDetailResponse>({
     queryKey: ['web-job', currentJobId],
     queryFn: () => getJobForWeb(session?.apiKey ?? null, currentJobId!),
@@ -36,12 +34,6 @@ export function JobSourceCard() {
   const title = (meta?.title as string) ?? uploadedFile?.name ?? sourceUri ?? null
   const platform = (meta?.platform as string) ?? null
 
-  const thumbnail = getSourceThumbnail(job?.source_metadata ?? null)
-  const thumbnailUrl = thumbnail && !imgError ? thumbnail : null
-
-  useEffect(() => {
-    setImgError(false)
-  }, [thumbnail])
 
   const hostname = !platform && sourceUri ? getHostname(sourceUri) : null
   const subtitle = platform ?? hostname ?? null
@@ -50,20 +42,7 @@ export function JobSourceCard() {
 
   return (
     <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 flex gap-4 items-center">
-      {/* Thumbnail slot — fixed 16:9, always reserved. Non-YouTube shows pulsing placeholder. */}
-      <div className="h-14 w-24 shrink-0 overflow-hidden rounded-md bg-[var(--bg-subtle)]">
-        {thumbnailUrl ? (
-          <img
-            src={thumbnailUrl}
-            alt=""
-            className="h-full w-full object-cover"
-            onError={() => setImgError(true)}
-            loading="eager"
-          />
-        ) : (
-          <div className="h-full w-full animate-pulse bg-[var(--bg-subtle)]" />
-        )}
-      </div>
+      <JobThumbnail src={getSourceThumbnail(job?.source_metadata ?? null)} className="w-24" />
 
       {/* Title + subtitle — always visible */}
       <div className="min-w-0 flex-1">
@@ -74,9 +53,9 @@ export function JobSourceCard() {
           </div>
         ) : (
           <>
-            <h3 className="truncate text-sm font-medium text-[var(--text-primary)]">
-              {title ?? 'Preparing media...'}
-            </h3>
+            <h2 className="truncate text-sm font-medium text-[var(--text-primary)]">
+              {title ?? 'Getting your video…'}
+            </h2>
             {subtitle && (
               <p className="truncate text-xs capitalize text-[var(--text-muted)]">
                 {subtitle}

@@ -8,26 +8,21 @@ import { isPlaylistParent } from '@/lib/jobs'
 import { JobFailureCard } from '@/components/web/JobFailureCard'
 import { JobCancelledCard } from '@/components/web/JobCancelledCard'
 import { useElapsedTime } from '@/hooks/useElapsedTime'
-import { cn } from '@/lib/utils'
+import { describeStepInProgress } from '@/lib/presets'
+import { cn, formatMediaLength } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
 
 function StepStatusIcon({ status }: { status: string }) {
   switch (status) {
     case 'complete':
-      return <CheckCircle className="h-4 w-4 text-green-500" />
+      return <CheckCircle className="h-4 w-4 text-brand" />
     case 'running':
       return <Loader2 className="h-4 w-4 text-brand animate-spin" />
     case 'failed':
-      return <AlertCircle className="h-4 w-4 text-red-500" />
+      return <AlertCircle className="h-4 w-4 text-destructive" />
     default:
       return <Circle className="h-4 w-4 text-[var(--text-muted)]" />
   }
-}
-
-function formatElapsed(ms: number): string {
-  const secs = Math.floor(ms / 1000)
-  if (secs < 60) return `${secs}s`
-  const mins = Math.floor(secs / 60)
-  return `${mins}m ${secs % 60}s`
 }
 
 export function JobProgress() {
@@ -131,7 +126,7 @@ export function JobProgress() {
       <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-6">
         <div className="flex items-center gap-3">
           <Loader2 className="h-5 w-5 text-brand animate-spin" />
-          <span className="text-sm text-[var(--text-secondary)]">Loading job...</span>
+          <span className="text-sm text-[var(--text-secondary)]">Checking on your video…</span>
         </div>
       </div>
     )
@@ -139,9 +134,9 @@ export function JobProgress() {
 
   if (jobQuery.isError || !job) {
     return (
-      <div className="rounded-xl border border-red-200 bg-red-50 p-6 dark:border-red-900 dark:bg-red-950">
-        <p className="text-sm text-red-600 dark:text-red-400">
-          Failed to load job status. Please try again.
+      <div className="rounded-xl bg-destructive/10 p-6">
+        <p className="text-base text-[var(--text-primary)]">
+          We lost touch with this job. Refresh the page to check on it again.
         </p>
       </div>
     )
@@ -164,24 +159,20 @@ export function JobProgress() {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Loader2 className="h-5 w-5 text-brand animate-spin" />
-          <h3 className="font-semibold text-[var(--text-primary)]">Processing...</h3>
+          <h2 className="font-semibold text-[var(--text-primary)]">Working on it</h2>
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-sm text-[var(--text-muted)]">
-            {formatElapsed(elapsed)}
+          <span className="text-sm tabular-nums text-[var(--text-muted)]">
+            {formatMediaLength(elapsed / 1000)}
           </span>
-          <button
-            onClick={handleCancel}
-            disabled={cancelling}
-            className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] disabled:cursor-wait disabled:opacity-60"
-          >
+          <Button variant="outline" size="sm" onClick={handleCancel} disabled={cancelling}>
             {cancelling ? (
               <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
             ) : (
               <X className="h-3 w-3" aria-hidden="true" />
             )}
             {cancelling ? 'Cancelling…' : 'Cancel'}
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -212,14 +203,14 @@ export function JobProgress() {
                   : step.status === 'running'
                     ? 'text-[var(--text-primary)] font-medium'
                     : step.status === 'failed'
-                      ? 'text-red-500'
+                      ? 'text-destructive'
                       : 'text-[var(--text-muted)]',
               )}>
-                {step.operation.replace(/_/g, ' ')}
+                {describeStepInProgress(step.operation)}
               </span>
             </div>
             {step.error && (
-              <p className="ml-7 mt-1 text-xs text-red-500">{step.error}</p>
+              <p className="ml-7 mt-1 text-xs text-destructive">{step.error}</p>
             )}
           </div>
         ))}
