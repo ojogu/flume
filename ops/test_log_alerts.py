@@ -107,6 +107,27 @@ class NoticeTest(unittest.TestCase):
         self.assertEqual((state["notices"], state["faults"]), ([], {}))
 
 
+class HostTest(unittest.TestCase):
+    def test_usage_is_a_sensible_percentage(self):
+        for name, percent in la.host_usage().items():
+            with self.subTest(name):
+                self.assertTrue(0 < percent <= 100)
+
+    def highs(self, *percents):
+        state, seen = {}, []
+        for percent in percents:
+            la.update_host(state, {"memory": percent})
+            seen.append(state["host"]["memory"]["high"])
+        return seen
+
+    def test_a_short_spike_does_not_warn(self):
+        self.assertNotIn(True, self.highs(95, 95, 95, 95, 60, 95, 95))
+
+    def test_warns_when_it_lasts_and_clears_only_below_85(self):
+        self.assertEqual(self.highs(*[90] * 5, 88, 91, 86, 84),
+                         [False] * 4 + [True] * 4 + [False])
+
+
 class FileTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
