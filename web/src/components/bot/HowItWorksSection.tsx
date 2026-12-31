@@ -24,7 +24,6 @@ export function HowItWorksSection() {
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
 
         <div className="text-center mb-14">
-          <p className="text-label text-brand mb-3">How it works</p>
           <h2 className="text-display text-3xl sm:text-4xl text-[var(--text-primary)]">
             Three steps. That's it.
           </h2>

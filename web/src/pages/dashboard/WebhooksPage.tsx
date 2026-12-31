@@ -163,7 +163,6 @@ export function WebhooksPage() {
     <div className="space-y-8">
       <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-2">
-          <p className="text-label text-brand">Webhook delivery</p>
           <h1 className="text-display text-4xl text-[var(--text-primary)]">Webhooks</h1>
           <p className="max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)]">
             Deliver Flume events to your systems as jobs move through the pipeline.
@@ -335,7 +334,7 @@ function WebhookCard({
     <>
       <Link
         to={`/dashboard/webhooks/${webhook.id}`}
-        className="block overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] hover:border-[var(--border-strong)] hover:shadow-sm transition-all duration-200"
+        className="block overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] hover:border-[var(--border-strong)] hover:shadow-sm transition-colors duration-200"
       >
         <div className="p-5 sm:p-6">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">

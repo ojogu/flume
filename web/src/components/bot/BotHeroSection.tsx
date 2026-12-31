@@ -22,11 +22,9 @@ function WhatsAppIcon({ className }: { className?: string }) {
 export function BotHeroSection() {
   return (
     <section className="relative overflow-hidden py-20 sm:py-28 lg:py-32">
-      <div className="gradient-hero absolute inset-0 -z-10" />
 
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-3xl text-center">
-          <p className="text-label text-brand mb-4">Flume Bot</p>
 
           <h1 className="text-display text-4xl sm:text-5xl lg:text-[3.75rem] text-[var(--text-primary)]">
             Edit video without the app.

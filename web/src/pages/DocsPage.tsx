@@ -41,7 +41,7 @@ export function DocsPage() {
                   document.getElementById(section.id)?.scrollIntoView({ behavior: 'smooth' })
                 }}
                 className={cn(
-                  "w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all group text-left",
+                  "w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors group text-left",
                   activeSection === section.id 
                     ? "bg-brand/10 text-brand" 
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
@@ -59,7 +59,6 @@ export function DocsPage() {
           <div className="max-w-3xl">
             {/* Overview Section */}
             <section id="overview" className="mb-24 scroll-mt-24">
-              <p className="text-label text-brand mb-4">Introduction</p>
               <h1 className="text-display text-4xl sm:text-5xl lg:text-6xl text-[var(--text-primary)] mb-6">
                 API Reference
               </h1>
@@ -92,7 +91,6 @@ export function DocsPage() {
 
             {/* Webhooks Section */}
             <section id="webhooks" className="mb-24 scroll-mt-24">
-              <p className="text-label text-brand mb-4">Real-time Events</p>
               <h2 className="text-display text-3xl sm:text-4xl text-[var(--text-primary)] mb-6">
                 Webhooks
               </h2>
@@ -149,7 +147,6 @@ export function DocsPage() {
 
             {/* Signature Verification Section */}
             <section id="signature" className="mb-24 scroll-mt-24">
-              <p className="text-label text-brand mb-4">Security</p>
               <h2 className="text-display text-3xl sm:text-4xl text-[var(--text-primary)] mb-6">
                 Verifying Signatures
               </h2>
@@ -183,7 +180,6 @@ def verify_signature(secret, body, signature_header):
 
             {/* Utility Endpoints Section */}
             <section id="utility" className="mb-24 scroll-mt-24">
-              <p className="text-label text-brand mb-4">Utilities</p>
               <h2 className="text-display text-3xl sm:text-4xl text-[var(--text-primary)] mb-6">
                 Utility Endpoints
               </h2>

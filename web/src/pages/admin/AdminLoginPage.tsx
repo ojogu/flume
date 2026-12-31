@@ -34,7 +34,6 @@ export function AdminLoginPage() {
 
   return (
     <section className="relative overflow-hidden py-20 sm:py-28 lg:py-32">
-      <div className="gradient-hero absolute inset-0 -z-10" />
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-sm">
           <div className="rounded-xl bg-[var(--bg-card)] p-8 border border-[var(--border-subtle)] shadow-sm">

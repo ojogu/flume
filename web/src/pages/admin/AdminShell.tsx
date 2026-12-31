@@ -72,7 +72,7 @@ export function AdminShell() {
         </div>
 
         <div className="flex-1 px-4">
-          <p className="text-label text-[var(--text-muted)] mb-4 px-2 tracking-widest">Admin</p>
+          <p className="text-sm font-medium text-[var(--text-muted)] mb-4 px-2">Admin</p>
           <NavItems />
           <Link
             to="/dashboard"
@@ -130,7 +130,7 @@ export function AdminShell() {
                   <Wordmark className="h-7" />
                 </div>
                 <div className="flex-1 px-4">
-                  <p className="text-label text-[var(--text-muted)] mb-4 px-2 tracking-widest">Admin</p>
+                  <p className="text-sm font-medium text-[var(--text-muted)] mb-4 px-2">Admin</p>
                   <NavItems onItemClick={() => {}} />
                   <Link
                     to="/dashboard"

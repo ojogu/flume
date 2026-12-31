@@ -81,7 +81,7 @@ export function DashboardShell() {
         </div>
 
         <div className="flex-1 px-4">
-          <p className="text-label text-[var(--text-muted)] mb-4 px-2 tracking-widest">Development</p>
+          <p className="text-sm font-medium text-[var(--text-muted)] mb-4 px-2">Development</p>
           <ApiKeySelector />
           <NavItems />
         </div>
@@ -133,7 +133,7 @@ export function DashboardShell() {
                   <Wordmark className="h-7" />
                 </div>
                 <div className="flex-1 px-4">
-                  <p className="text-label text-[var(--text-muted)] mb-4 px-2 tracking-widest">Development</p>
+                  <p className="text-sm font-medium text-[var(--text-muted)] mb-4 px-2">Development</p>
                   <NavItems onItemClick={() => {}} />
                 </div>
                 <div className="p-4 border-t border-[var(--border-subtle)]">

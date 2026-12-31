@@ -20,11 +20,9 @@ function WhatsAppIcon({ className }: { className?: string }) {
 export function CTASection() {
   return (
     <section className="relative py-20 sm:py-24">
-      <div className="gradient-cta absolute inset-0 -z-10" />
 
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
-          <p className="text-label text-brand mb-4">Get started</p>
           <h2 className="text-display text-3xl sm:text-4xl text-[var(--text-primary)]">
             Ready? Send your first video.
           </h2>
@@ -59,7 +57,7 @@ export function CTASection() {
       </div>
 
       {/* Sticky CTA bar — mobile only */}
-      <div className="fixed bottom-0 left-0 right-0 z-50 border-t border-[var(--border-subtle)] bg-[var(--bg)]/95 backdrop-blur-md md:hidden">
+      <div className="fixed bottom-0 left-0 right-0 z-50 border-t border-[var(--border-subtle)] bg-[var(--bg)] md:hidden">
         <div className="flex items-center gap-2.5 px-4 py-3">
           <a
             href="https://t.me/getflume_bot"
