@@ -1,63 +1,55 @@
-import { ArrowRight, BookOpen, Globe } from 'lucide-react'
-import { Link as RouterLink } from 'react-router-dom'
-import { buttonVariants } from '@/components/ui/button'
-import { BOT_BLOCKED } from '@/lib/bot'
-import { cn } from '@/lib/utils'
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 
 export function HeroSection() {
+  const navigate = useNavigate()
+  const [link, setLink] = useState('')
+
+  const start = (e: React.FormEvent) => {
+    e.preventDefault()
+    // Passed as router state, not in the URL, so people's links stay out of server logs.
+    navigate('/web', { state: { link: link.trim() } })
+  }
+
   return (
-    <section className="relative overflow-hidden py-20 sm:py-28 lg:py-32">
-
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-3xl text-center">
-
-          <h1 className="text-display text-4xl sm:text-5xl lg:text-[3.75rem] text-[var(--text-primary)]">
-            Built for developers who need media processing without the infrastructure overhead.
+    <section className="py-14 sm:py-24">
+      <div className="mx-auto grid max-w-6xl items-end gap-10 px-4 sm:px-6 lg:grid-cols-[1.25fr_1fr] lg:gap-16 lg:px-8">
+        <div>
+          <h1 className="text-display text-4xl sm:text-5xl lg:text-6xl">
+            Trim, <span className="word-narrow">shrink</span> or{' '}
+            <span className="word-wide">resize</span> a video from its link
           </h1>
-
-          <p className="mt-6 text-lg text-[var(--text-secondary)] leading-relaxed">
-            Send a link or file. Get a processed result. No FFmpeg setup, no infra headaches — just an API that works.
+          <p className="mt-5 max-w-prose text-lg text-[var(--text-secondary)]">
+            Flume gets the video, makes the change and gives you the file. There is nothing to
+            install, and you don't need an account to try it.
           </p>
-
-          <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-3">
-            <RouterLink
-              to="/web"
-              className={cn(buttonVariants({ variant: 'default', size: 'lg' }), 'px-6 gap-2')}
-            >
-              <Globe className="h-4 w-4" />
-              Try Flume Web
-              <ArrowRight className="h-4 w-4" />
-            </RouterLink>
-
-            <a
-              href="#api-access"
-              className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'px-6 gap-2')}
-            >
-              Start Building
-              <ArrowRight className="h-4 w-4" />
-            </a>
-
-            <a
-              href="/docs"
-              className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'px-6 gap-2')}
-            >
-              <BookOpen className="h-4 w-4" />
-              View Docs
-            </a>
-          </div>
-
-          {!BOT_BLOCKED && (
-            <p className="mt-8 text-sm text-[var(--text-muted)]">
-              Also available on{' '}
-              <a href="/bot" className="text-brand hover:underline underline-offset-4">Flume Bot</a>
-              ,{' '}
-              <a href="https://t.me/getflume_bot" target="_blank" rel="noopener noreferrer" className="text-brand hover:underline underline-offset-4">Telegram</a>
-              , and{' '}
-              <a href="https://wa.me/2349065011334" target="_blank" rel="noopener noreferrer" className="text-brand hover:underline underline-offset-4">WhatsApp</a>
-              {' '}— no setup required.
-            </p>
-          )}
         </div>
+
+        <form onSubmit={start} className="space-y-3">
+          <Label htmlFor="hero-link" className="text-base">Video link</Label>
+          <Input
+            id="hero-link"
+            type="url"
+            inputMode="url"
+            autoComplete="off"
+            required
+            placeholder="https://youtube.com/watch?v=…"
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+            aria-describedby="hero-link-help"
+            className="h-14 text-lg"
+          />
+          <Button type="submit" size="lg" className="h-14 w-full text-lg">
+            Choose what to do with it
+          </Button>
+          <p id="hero-link-help" className="text-sm text-[var(--text-muted)]">
+            Works with public videos from YouTube, TikTok, X and other sites. You can upload a file
+            on the next page.
+          </p>
+        </form>
       </div>
     </section>
   )

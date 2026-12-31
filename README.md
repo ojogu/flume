@@ -23,7 +23,7 @@ run FFmpeg, queues or storage yourself. Use it through a **REST API** or in the
 - **Readable errors.** FFmpeg failures are explained in plain English.
 - **A dashboard** for jobs, API keys and webhooks, with Google or magic-link sign-in.
 
-A Telegram and WhatsApp bot is planned.
+A command-line tool is planned.
 
 ## Architecture
 

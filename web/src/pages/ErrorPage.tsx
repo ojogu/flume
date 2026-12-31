@@ -1,52 +1,25 @@
 import { useRouteError } from 'react-router-dom'
-import { RefreshCw, Mail } from 'lucide-react'
-import { cn } from '@/lib/utils'
-import { buttonVariants, Button } from '@/components/ui/button'
-import { Wordmark } from '@/components/common/Wordmark'
+import { StatusPage } from '@/components/common/StatusPage'
+import { Button, buttonVariants } from '@/components/ui/button'
 
 export function ErrorPage() {
   const error = useRouteError()
   console.error('Caught by ErrorPage:', error)
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <main className="relative overflow-hidden flex-1 grid place-items-center px-4 py-20">
-        <div className="text-center">
-          <Wordmark className="mx-auto mb-14 h-8 w-auto" />
-
-          <p className="text-display text-[8rem] sm:text-[12rem] leading-none text-[var(--brand-mid)] select-none">
-            500
-          </p>
-
-
-          <h1 className="text-display text-3xl sm:text-4xl text-[var(--text-primary)] mb-4">
-            Something went wrong
-          </h1>
-
-          <p className="text-lg text-[var(--text-secondary)] leading-relaxed max-w-md mx-auto mb-10">
-            There's a blockage in the pipeline. Try again?
-          </p>
-
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-            <Button
-              variant="default"
-              size="lg"
-              className="px-6 gap-2"
-              onClick={() => window.location.reload()}
-            >
-              <RefreshCw className="h-4 w-4" />
-              Try again
-            </Button>
-            <a
-              href="mailto:support@ojogulabs.xyz"
-              className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'px-6 gap-2')}
-            >
-              <Mail className="h-4 w-4" />
-              Contact support
-            </a>
-          </div>
-        </div>
-      </main>
-    </div>
+    <StatusPage
+      title="This page broke"
+      text="It's our fault, not yours. Any video you started is still being worked on."
+    >
+      <Button size="lg" onClick={() => window.location.reload()}>
+        Reload the page
+      </Button>
+      <a
+        href="mailto:support@ojogulabs.xyz"
+        className={buttonVariants({ variant: 'outline', size: 'lg' })}
+      >
+        Email support
+      </a>
+    </StatusPage>
   )
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Loader2 } from 'lucide-react'
@@ -70,6 +70,9 @@ export function WebPage() {
     session,
     initSession,
     resetForm,
+    selectPreset,
+    setSourceType,
+    setSourceUri,
     sourceUri,
     selectedPreset,
     presetParams,
@@ -88,10 +91,32 @@ export function WebPage() {
 
   const [validationErrors, setValidationErrors] = useState<string[]>([])
 
+  // The landing page can hand over a link (router state) and an operation (?do=trim).
+  const [searchParams] = useSearchParams()
+  const requestedOperation = searchParams.get('do')
+  const location = useLocation()
+  const requestedLink = (location.state as { link?: string } | null)?.link
+
   useEffect(() => {
     resetForm()
-    initSession()
-  }, [resetForm, initSession])
+    if (requestedLink) {
+      setSourceType('url')
+      setSourceUri(requestedLink)
+    }
+    if (requestedOperation && getOperation(requestedOperation)) selectPreset(requestedOperation)
+    initSession().catch(() =>
+      setError("We couldn't reach Flume. Check your connection and reload the page."),
+    )
+  }, [
+    resetForm,
+    initSession,
+    selectPreset,
+    setSourceType,
+    setSourceUri,
+    setError,
+    requestedLink,
+    requestedOperation,
+  ])
 
   const operation = selectedPreset ? getOperation(selectedPreset) : undefined
   const isJoin = selectedPreset === 'join'

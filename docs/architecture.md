@@ -13,7 +13,7 @@ operations, and it returns the finished media.
 | **FlumeAPI**, a REST API for developers | Live |
 | **Flume Web**, a browser editor at `/web` | Live |
 | **Dashboard**, for API keys, jobs and webhooks | Live |
-| **Flume Bot**, chat editing on Telegram and WhatsApp | Planned |
+| **Flume CLI**, the same jobs from a terminal | Planned |
 
 All of them share one backend.
 
