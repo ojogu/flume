@@ -8,7 +8,7 @@ const SUPPORT_EMAIL = 'support@ojogulabs.xyz';
 const SUPPORT_WHATSAPP = 'https://wa.me/2349065011334';
 
 const inputClass =
-  'w-full rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none transition-colors focus:border-[var(--brand)]';
+  'w-full rounded-lg border border-[var(--input)] bg-[var(--card)] min-h-11 px-3 py-2 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]';
 const labelClass = 'mb-1.5 block text-sm font-medium';
 
 export function ContactForm() {
@@ -52,7 +52,7 @@ export function ContactForm() {
   if (sent) {
     return (
       <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-8 text-center">
-        <CheckCircle2 className="mx-auto mb-3 h-10 w-10 text-[var(--brand)]" />
+        <CheckCircle2 className="mx-auto mb-3 h-10 w-10 text-[var(--brand-text)]" />
         <p className="font-semibold">Message received</p>
         <p className="mt-1 text-sm text-[var(--text-muted)]">
           We've got your message and will get back to you soon.
@@ -70,6 +70,7 @@ export function ContactForm() {
             <input
               id="cf-name"
               className={inputClass}
+              autoComplete="name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Your name"
@@ -82,6 +83,7 @@ export function ContactForm() {
               id="cf-email"
               type="email"
               className={inputClass}
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
@@ -109,27 +111,27 @@ export function ContactForm() {
             className={`${inputClass} min-h-32 resize-y`}
             value={message}
             onChange={(e) => setMessage(e.target.value)}
-            placeholder="Tell us what you're running into..."
+            placeholder="Tell us what you're running into"
             rows={6}
             required
           />
         </div>
 
         {error && (
-          <p className="text-sm font-medium text-red-600 dark:text-red-400">{error}</p>
+          <p role="alert" className="text-sm font-medium text-[var(--destructive)]">{error}</p>
         )}
 
         <button
           type="submit"
           disabled={loading}
-          className="inline-flex items-center gap-2 rounded-lg bg-[var(--brand)] px-4 py-2 text-sm font-medium text-white transition-colors hover:opacity-90 disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-lg min-h-11 cursor-pointer bg-[var(--brand)] px-4 py-2 text-base font-semibold text-white transition-colors hover:bg-[var(--brand-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:opacity-60"
         >
           {loading ? (
             <LoaderCircle className="h-4 w-4 animate-spin" />
           ) : (
             <Send className="h-4 w-4" />
           )}
-          {loading ? 'Sending...' : 'Send message'}
+          {loading ? 'Sending…' : 'Send message'}
         </button>
       </form>
 
@@ -138,7 +140,7 @@ export function ContactForm() {
         <div className="flex flex-wrap gap-3">
           <a
             href={`mailto:${SUPPORT_EMAIL}`}
-            className="inline-flex items-center gap-2 text-sm font-medium text-[var(--brand)] hover:underline underline-offset-4"
+            className="inline-flex items-center gap-2 text-sm font-medium text-[var(--brand-text)] min-h-11 hover:underline underline-offset-4"
           >
             <Mail className="h-4 w-4" />
             {SUPPORT_EMAIL}
@@ -147,7 +149,7 @@ export function ContactForm() {
             href={SUPPORT_WHATSAPP}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 text-sm font-medium text-[var(--brand)] hover:underline underline-offset-4"
+            className="inline-flex items-center gap-2 text-sm font-medium text-[var(--brand-text)] min-h-11 hover:underline underline-offset-4"
           >
             <MessageCircle className="h-4 w-4" />
             Chat on WhatsApp

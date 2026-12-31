@@ -15,9 +15,9 @@ export default function Layout({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-3 ml-auto">
             <a 
               href="https://flume.ojogulabs.xyz/login" 
-              className="hidden md:flex items-center justify-center px-4 py-1.5 text-sm font-medium text-white bg-primary rounded-lg hover:bg-primary/90 transition-colors"
+              className="hidden md:flex items-center justify-center min-h-11 px-4 text-sm font-semibold text-white bg-brand rounded-lg hover:bg-brand-hover transition-colors"
             >
-              Start processing
+              Sign in
             </a>
           </div>
         )

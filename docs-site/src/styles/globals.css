@@ -1,11 +1,16 @@
 @import "tailwindcss";
+@import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
+@import "@fontsource-variable/anybody/standard.css";
 @import "fumadocs-ui/style.css";
 /* @import "fumadocs-openapi/ui.css"; */
 @import "./tokens.css";
 
 @theme inline {
-  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
+  --font-sans: "Atkinson Hyperlegible Next Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Anybody Variable", system-ui, sans-serif;
+
+  /* text-brand uses the readable green; bg-brand stays the button fill. */
+  --text-color-brand: var(--brand-text);
 
   --color-brand: var(--brand);
   --color-brand-mid: var(--brand-mid);
@@ -47,41 +52,28 @@
 }
 
 @layer base {
+  h1,
   article h2,
-  article h3,
-  article h4,
-  article h5,
-  article h6 {
-    font-weight: 600;
-    letter-spacing: -0.01em;
+  article h3 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
   }
 
-  article h2 {
-    font-weight: 650;
+  ::selection {
+    background: var(--brand);
+    color: #ffffff;
   }
 }
 
-@layer components {
-  .text-display {
-    font-family: var(--font-serif);
-    font-style: italic;
-    font-weight: 400;
-    line-height: 1.05;
-    letter-spacing: -0.02em;
-  }
-
-  .text-label {
-    font-size: 11px;
-    font-weight: 500;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-  }
-
-  .gradient-hero {
-    background: radial-gradient(circle at 50% 0%, var(--brand-light) 0%, transparent 60%);
-  }
-
-  .gradient-cta {
-    background: radial-gradient(circle at 50% 100%, var(--brand-light) 0%, transparent 60%);
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

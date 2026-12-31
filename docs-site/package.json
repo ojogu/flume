@@ -10,10 +10,9 @@
     "lint": "next lint"
   },
   "dependencies": {
-    "@fontsource/dm-sans": "^5.1.0",
-    "@fontsource/instrument-serif": "^5.0.0",
+    "@fontsource-variable/anybody": "^6.0.2",
+    "@fontsource-variable/atkinson-hyperlegible-next": "^6.0.1",
     "clsx": "^2.1.1",
-    "framer-motion": "^12.40.0",
     "fumadocs-core": "^16.0.0",
     "fumadocs-mdx": "^15.0.0",
     "fumadocs-openapi": "^6.0.0",
