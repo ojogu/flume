@@ -84,7 +84,7 @@ jobs:
             done
 
             # Cutover from the dev-compose app containers, which hold the same host ports.
-            # A no-op once they are gone. otel, grafana and docs are untouched.
+            # A no-op once they are gone. docs and pot-provider are untouched.
             docker rm -f flume-backend-1 flume-worker-1 flume-beat-1 flume-flower-1 flume-frontend-1 2>/dev/null || true
 
             # One-time move of Redis and RabbitMQ out of the dev project. Both sets answer to
