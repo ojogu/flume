@@ -24,7 +24,7 @@ and `make deploy` must not be used for the app services.
 
 `compose.prod.yaml` runs `backend`, `worker`, `beat`, `flower`, `frontend`, `cache` (Redis)
 and `queue` (RabbitMQ), all with `restart: unless-stopped` so they return after a reboot.
-The observability stack, `pot-provider` and `docs` keep running from the
+`pot-provider` and `docs` keep running from the
 dev compose project `flume`. Do not start `cache` or `queue` from that project on the VPS:
 they would answer to the same names as the prod ones. The prod stack joins its networks (`flume_observability`,
 `flume_app`) and volume (`flume_workspaces`) as external resources.

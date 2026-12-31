@@ -10,7 +10,7 @@ How we find out that something is wrong with Flume, and how we work out why.
 |---------|-----|---------------------|---------|--------|
 | **Jarvis** | Sends every alert to the Telegram Products topic, plus an 08:30 summary | What needs my attention? | Its own server | Live |
 | **StatLite** | Charts: API traffic, errors, average speed, and the server's CPU, memory and disk | Is this normal? Is it getting worse? | Flume's server | Live |
-| **Sentry** | Traces: the steps inside a request and how long each took. Also checks the site from outside | Which step was slow? | Sentry, EU region | Traces live. Outside check planned |
+| **Sentry** | Traces: the steps inside a request and how long each took. Also checks the site from outside | Which step was slow? | Sentry, EU region | Live |
 | **`app.log`** | The full story of each request and job, searched by an agent | What exactly happened? | Flume's server | Live. Rotated daily and kept 30 days by `ops/log_alerts.py` |
 
 StatLite charts the whole machine because CPU, memory and disk are shared: another
@@ -34,6 +34,7 @@ flowchart LR
 The script is `ops/log_alerts.py`, run by cron every minute. A repeating fault is one alert,
 then at most one reminder an hour with the count. It sends the error, the code line, and the
 job or request ID, never the full traceback. Jarvis posts new alerts on its 5-minute check.
+It reports Flume as down only after two failed checks in a row, so a deploy stays quiet.
 It also warns when disk or memory stays at 90% for 5 minutes, until it drops below 85%.
 Jarvis repeats a down or nearly-full alert every 6 hours until it is fixed.
 Setup is in [deploy.md](../deploy.md).
@@ -96,10 +97,16 @@ If Jarvis's own server goes down, Sentry's outside check still emails us about F
 
 ## Logging
 
-Code logs through structlog. Each event gains shared fields, then goes to three
+Code logs through structlog. Each event gains shared fields, then goes to two
 places at once.
 
-![Logging overview](images/image-3.png)
+```mermaid
+flowchart TD
+  CODE["log.info(...) in our code"] --> SHARED["Shared processors<br/>request context, level, logger, time, exception"]
+  LIB["Logs from libraries"] --> SHARED
+  SHARED --> CON["Console handler<br/>readable text"] --> OUT["stdout"]
+  SHARED --> FILE["File handler<br/>JSON"] --> LOG["backend/logs/app.log"]
+```
 
 ### Processors
 
@@ -107,26 +114,18 @@ These run before rendering and add metadata to every event.
 
 ![Structlog processors](images/image-4.png)
 
-One processor is newer than the diagrams: `stringify_uuid_values` runs right after
-`merge_contextvars`, because the OTel exporter rejects raw UUID objects.
+One processor is newer than the diagram: `stringify_uuid_values` runs right after
+`merge_contextvars`, so ids are written as plain text that can be searched for.
 
 ### Handlers
-
-![Handler pipeline](images/image-5.png)
 
 | Handler | Format | Destination |
 |---------|--------|-------------|
 | Console | Readable text | stdout |
 | File | JSON | `backend/logs/app.log` |
-| OTel | Structured | Collector, then Loki (old stack) |
 
 structlog does not render anything itself. Each handler has its own formatter,
 which is why the console can be readable while the file stays clean JSON.
-
-`configure_structlog()` clears existing handlers, so it must run after
-`setup_telemetry()` and add the OTel handler back.
-
-![OTel log setup](images/image-7.png)
 
 ### Request context
 
@@ -135,10 +134,6 @@ line in a request. It uses the caller's `X-Request-ID` if there is one, and clea
 the context afterwards so nothing leaks into the next request.
 
 ![Context flow](images/image-6.png)
-
-An event from call to output:
-
-![Event transformation](images/image-8.png)
 
 ### Log level
 
@@ -240,57 +235,7 @@ users, headers or bodies.
 - **Find a job:** search traces for `messaging.message.id:<job id>`.
 - **Not sent:** errors (Jarvis gets those), full links, commands, Redis keys, file names, IP
   addresses, headers and request bodies. Links are cut down to the site, such as `telegram.org`.
+- **Outside check:** Sentry opens `https://api.flume.ojogulabs.xyz/health` every minute and emails
+  after three failures in a row, then again when it recovers. It uses the free plan's only check.
 - **How much:** every request and job except health checks. Set `SENTRY_TRACES_SAMPLE_RATE`
   below 1 in `backend/.env` if the free plan's 5 million steps a month run low.
-
----
-
-## Old stack: Grafana, Prometheus, Loki and Tempo
-
-**Being removed.** Its containers have been stopped since the server rebooted on
-2026-12-29. The code below still runs until the removal step, so it is documented here.
-
-![High-level diagram](images/image.png)
-
-| Signal | Source | Stored in |
-|--------|--------|-----------|
-| **Traces** | FastAPI routes, outgoing httpx calls, Celery tasks | Tempo, kept 48 hours |
-| **Metrics** | Auto-instrumentation | Prometheus |
-| **Logs** | structlog and standard logging | Loki |
-
-Everything goes through the OpenTelemetry Collector. The app knows one address
-(`otel-collector:4317`), so a storage backend can be swapped without touching
-application code.
-
-### Setup
-
-`setup_telemetry()` in `backend/src/utils/telemetry.py` registers the trace, metric
-and log providers. All three export in batches over gRPC.
-
-- **API:** called when `main.py` loads, as service `flume-api`. Each sub-app
-  (`/v1`, `/internal`) is instrumented separately.
-- **Workers:** called in `celery_app/celery.py` when each worker process starts, as
-  service `flume-worker`. It must run **after** Celery forks, because the exporter's
-  background threads do not survive a fork.
-
-There are no hand-written spans or custom metrics.
-
-| Instrumentor | Captures |
-|--------------|----------|
-| `FastAPIInstrumentor` | Method, route, status code, latency |
-| `HTTPXClientInstrumentor` | Outgoing HTTP calls, as child spans |
-| `CeleryInstrumentor` | Task execution, workers only |
-| `LoggingInstrumentor` | Adds trace context to log records |
-
-The Redis and SQLAlchemy instrumentation packages are installed but not switched
-on, so cache and database calls do not appear as spans.
-
-![Auto-instrumentation](images/image-2.png)
-
-### Data flow
-
-![Observability data flow diagram](images/image-9.png)
-
-The collector config is `backend/observability/otel-collector.yaml`. It limits
-memory, batches, then forwards each signal. Logs also get a `service.environment`
-attribute.
