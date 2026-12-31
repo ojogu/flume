@@ -74,7 +74,14 @@ jobs:
             git show ${{ github.sha }}:compose.prod.yaml > "$REPO/.deploy/compose.prod.yaml"
             DC="docker compose --project-directory $REPO -p flume_prod -f $REPO/.deploy/compose.prod.yaml"
 
-            $DC pull
+            # The backend image is ~465 MB and the download from GHCR sometimes gets reset
+            # mid-way. Retry; layers that finished are kept, so a retry fetches only the rest.
+            for attempt in 1 2 3; do
+              $DC pull --quiet && break
+              [ "$attempt" = 3 ] && { echo "Image pull failed 3 times, giving up."; exit 1; }
+              echo "Image pull failed (attempt $attempt of 3), retrying in 15s."
+              sleep 15
+            done
 
             # Cutover from the dev-compose app containers, which hold the same host ports.
             # A no-op once they are gone. otel, grafana and docs are untouched.

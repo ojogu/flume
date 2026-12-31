@@ -42,6 +42,7 @@ Coming back to the project? Read these in order:
 | [002](./postmortem/002-first-web-job-reserved-key-name.md) | First web job failed on a reserved key name |
 | [003](./postmortem/003-odd-video-dimensions-libx264-failure.md) | Odd video dimensions broke encoding |
 | [004](./postmortem/004-youtube-no-formats-and-tiktok-private-error.md) | YouTube returned no formats, TikTok hid the real error |
+| [005](./postmortem/005-deploy-image-pull-resets.md) | Deploys failed while pulling the backend image |
 
 ## Keeping this useful
 
