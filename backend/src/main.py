@@ -28,6 +28,7 @@ from src.utils.db import engine
 from src.utils.exception import register_error_handlers
 from src.utils.log import RequestContextMiddleware, configure_structlog, get_logger
 from src.utils.redis import setup_redis
+from src.utils.statlite import StatLiteMiddleware, statlite_metrics
 from src.utils.telemetry import instrument_fastapi_app, setup_telemetry
 
 logger = get_logger(__name__)
@@ -129,8 +130,10 @@ async def life_span(app: FastAPI):
 
     # Slow first-time health work runs in the background; startup doesn't wait.
     warm_up_task = asyncio.create_task(health.warm_up())
+    statlite_task = asyncio.create_task(statlite_metrics.health_loop())
     yield
     warm_up_task.cancel()
+    statlite_task.cancel()
 
 
 # ── Root app ──────────────────────────────────────────────────────────────────
@@ -151,6 +154,8 @@ app.add_middleware(
 )
 
 app.add_middleware(RequestContextMiddleware)
+# Last added runs first, so it sees every response, including unhandled 500s.
+app.add_middleware(StatLiteMiddleware, metrics=statlite_metrics)
 
 setup_telemetry()
 

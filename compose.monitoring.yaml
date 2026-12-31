@@ -1,0 +1,55 @@
+# StatLite: dashboard for the flume API and this server (CPU, memory, disk).
+#   docker compose -p flume_monitoring -f compose.monitoring.yaml up -d
+#
+# Separate project on purpose: app deploys never restart it. It has no login, so the
+# port is loopback only. Open it over an SSH tunnel, see docs/design/observability.md.
+
+networks:
+  observability:
+    external: true
+    name: flume_observability
+
+volumes:
+  statlite_data:
+
+configs:
+  statlite:
+    content: |
+      server:
+        listen: "0.0.0.0:9090"
+      storage:
+        sqlite_path: "/data/statlite.sqlite"
+        retention_days: 30
+      polling:
+        interval: "30s"
+        timeout: "10s"
+      targets:
+        - name: "flume-api"
+          type: "statlite-metrics"
+          url: "http://flume_prod-backend-1:5000/statlite/metrics"
+        # StatLite itself. Its CPU, memory and disk readings are the server's.
+        - name: "server"
+          type: "statlite-metrics"
+          url: "http://127.0.0.1:9090/statlite/metrics"
+
+services:
+  statlite:
+    image: ghcr.io/pvrlabs/statlite:0.11.3
+    ports:
+      - "127.0.0.1:9095:9090"
+    configs:
+      - source: statlite
+        target: /etc/statlite/statlite.yaml
+    volumes:
+      - statlite_data:/data
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      options: {max-size: "10m", max-file: "3"}
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+    networks:
+      - observability
