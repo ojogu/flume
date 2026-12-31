@@ -27,6 +27,9 @@ from src.utils.title import sanitize_title_for_filename
 
 logger = get_logger(__name__)
 
+# ProcessError codes that mean the request was wrong, not Flume.
+_USER_ERROR_CODES = {"invalid_input", "invalid_params", "missing_caption"}
+
 
 @bg_task.task(
     name="jobs.media.execute",
@@ -175,19 +178,16 @@ async def _execute_operation_async(job_id: str, step_index: int):
                 await _handle_failure(
                     job_service, event_service,
                     job, step, step_index, operation, error_summary, duration_ms,
+                    user_side=bool(result.error) and result.error.code in _USER_ERROR_CODES,
                 )
 
         except Exception as e:
             # Catches input-resolution failures, unexpected exceptions from the processor, and the contract-violation case above.
             # Operation-level failures (ProcessResult.success=False) are handled above and do not re-enter this branch.
             duration_ms = (time.perf_counter() - start) * 1000
-            logger.error(
-                f"Job {job_id} step {step_index} ({operation}) unexpected exception"
-            )
-            logger.exception(f"Job {job_id} step {step_index} unexpected exception")
             await _handle_failure(
                 job_service, event_service,
-                job, step, step_index, operation, str(e), duration_ms,
+                job, step, step_index, operation, str(e), duration_ms, exc=e,
             )
 
 
@@ -296,6 +296,8 @@ async def _handle_failure(
     operation: str,
     error_summary: str,
     duration_ms: float,
+    exc: Exception | None = None,
+    user_side: bool = False,
 ) -> None:
     """Persist step FAILED, emit STEP_FAILED + JOB_FAILED, notify parent."""
     job_uuid = job.id
@@ -308,9 +310,11 @@ async def _handle_failure(
         await job_service.update_job_step(step.id, StepStatus.CANCELLED)
         return
 
-    logger.error(
+    log = logger.warning if user_side else logger.error
+    log(
         f"Job {job_id} step {step_index} ({operation}) FAILED — duration_ms={duration_ms:.2f}"
-        f" | error={error_summary}"
+        f" | error={error_summary}",
+        exc_info=exc,
     )
 
     await job_service.update_job_step(

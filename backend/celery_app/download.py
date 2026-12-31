@@ -30,6 +30,7 @@ from src.service.downloader import (
     clients_for,
     download,
     guess_container,
+    is_user_side_failure,
     log_format_diagnostics,
     should_try_next_client,
 )
@@ -248,8 +249,10 @@ async def _download_task_async(job_id: str):
             await job_service.update_job_step(step.id, StepStatus.CANCELLED)
 
         except Exception as e:
-            logger.error(f"Download failed for job {job_id}: {e}")
-            logger.exception(f"Download failed for job {job_id}")
+            if is_user_side_failure(e):
+                logger.warning(f"Download failed for job {job_id}: {e}")
+            else:
+                logger.exception(f"Download failed for job {job_id}: {e}")
             user_error = classify_download_error(e) or "Download failed"
             await job_service.update_job_step(
                 step.id,
@@ -387,7 +390,7 @@ async def _download_clips(clips: list[str], workspace: Path, job_id: str) -> "Do
 
             clip_paths.append(local_path)
         except Exception as exc:
-            logger.error(f"[_download_clips] job={job_id} clip[{i}] failed: {exc}")
+            logger.warning(f"[_download_clips] job={job_id} clip[{i}] failed: {exc}")
             raise
 
     json_path = str(workspace / "join_clips.json")

@@ -208,6 +208,28 @@ def classify_download_error(exc: BaseException) -> str | None:
     return None
 
 
+# Failures caused by the link itself, on top of the ones we have a message for.
+_USER_CAUSES = (
+    "unsupported url",
+    "is not a valid url",
+    "private video",
+    "video unavailable",
+    "exceeds size limit",
+)
+
+
+def is_user_side_failure(exc: BaseException) -> bool:
+    """True when the link is the problem (private, removed, too large), not Flume.
+
+    Callers log these as warnings. Anything unknown stays an error.
+    """
+    if classify_download_error(exc):
+        return True
+    return any(
+        needle in str(e).lower() for e in _error_chain(exc) for needle in _USER_CAUSES
+    )
+
+
 def log_format_diagnostics(url: str, client: str, exc: BaseException) -> None:
     """Best-effort: log what formats *client* actually offered for *url*.
 

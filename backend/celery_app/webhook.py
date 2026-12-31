@@ -98,8 +98,11 @@ async def _deliver_webhook_async(delivery_id: str):
                 await _handle_failure(delivery, subscription.url)
 
         except Exception as e:
-            logger.error(f"Webhook delivery failed: url={subscription.url}")
-            logger.exception(f"Webhook delivery failed: url={subscription.url}")
+            # Usually the customer's server being down. It is retried, so not an error.
+            logger.warning(
+                f"Webhook delivery failed: url={subscription.url}, "
+                f"error={type(e).__name__}: {e}"
+            )
             delivery.response_body = str(e)[:4096]
             await _handle_failure(delivery, subscription.url)
 
@@ -114,7 +117,7 @@ async def _handle_failure(delivery: WebhookDelivery, url: str) -> None:
     if delivery.attempts >= MAX_ATTEMPTS:
         delivery.status = DeliveryStatus.EXHAUSTED.value
         delivery.completed_at = datetime.now(timezone.utc)
-        logger.error(
+        logger.warning(
             "Webhook %s exhausted after %d attempts — %s",
             delivery.id, delivery.attempts, url,
         )
