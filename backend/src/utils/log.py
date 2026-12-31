@@ -3,6 +3,7 @@ import os
 import sys
 import time
 import uuid
+from logging.handlers import WatchedFileHandler
 
 import structlog
 from fastapi import Request
@@ -110,7 +111,9 @@ def configure_structlog() -> None:
             structlog.processors.JSONRenderer(),  # Pure JSON, no color codes
         ],
     )
-    file_handler = logging.FileHandler(os.path.join(LOGS_DIR, "app.log"))
+    # Watched: ops/log_alerts.py renames the file daily, and the API and worker must
+    # both move to the new one instead of writing on to the old.
+    file_handler = WatchedFileHandler(os.path.join(LOGS_DIR, "app.log"))
     file_handler.setFormatter(file_formatter)
 
     # --- OTel handler ---
