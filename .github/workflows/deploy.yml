@@ -77,8 +77,21 @@ jobs:
             $DC pull
 
             # Cutover from the dev-compose app containers, which hold the same host ports.
-            # A no-op once they are gone. cache, queue, otel, grafana and docs are untouched.
+            # A no-op once they are gone. otel, grafana and docs are untouched.
             docker rm -f flume-backend-1 flume-worker-1 flume-beat-1 flume-flower-1 flume-frontend-1 2>/dev/null || true
+
+            # One-time move of Redis and RabbitMQ out of the dev project. Both sets answer to
+            # the names `cache` and `queue`, so the old ones must go first. Redis data is
+            # copied (sessions, revoked tokens). RabbitMQ must be empty. Old volumes are kept.
+            if docker inspect flume-cache-1 flume-queue-1 >/dev/null 2>&1; then
+              pending=$(docker exec flume-queue-1 rabbitmqctl -q list_queues messages | awk '{n+=$1} END {print n+0}')
+              [ "$pending" = 0 ] || { echo "RabbitMQ still holds $pending messages. Let the jobs finish, then re-run."; exit 1; }
+              docker exec flume-cache-1 redis-cli save
+              $DC create --no-build cache queue
+              docker cp flume-cache-1:/data/dump.rdb - | docker cp - flume_prod-cache-1:/data/
+              docker rm -f flume-cache-1 flume-queue-1
+            fi
+            $DC up -d --no-build --wait cache queue
 
             # Starting backend runs the one-shot `migrate` service first and waits for it.
             # --no-build: run the pulled SHA, never rebuild from the tree.
