@@ -13,6 +13,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from structlog.contextvars import bind_contextvars, clear_contextvars
 
 from .config import config
+from .sentry import current_trace_id
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -174,6 +175,7 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
                     "Slow request",
                     duration_ms=round(duration * 1000),
                     status_code=status_code,
+                    trace_id=current_trace_id(),
                 )
             # Clear context so the next request doesn't inherit stale values
             clear_contextvars()
