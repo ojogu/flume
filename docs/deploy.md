@@ -277,3 +277,24 @@ The crontab line:
 ```
 
 Add `--dry-run` to see what it would send. Tests: `python3 -m unittest discover ops`.
+
+## Charts address
+
+`https://metric.ojogulabs.xyz` shows the StatLite charts behind a password. The Nginx config
+is `ops/nginx/metric.conf`. Deploys do not install it. Run these once on the VPS, in order,
+because the config needs the password file and the certificate to exist:
+
+```bash
+sudo htpasswd -cB /etc/nginx/statlite.htpasswd ojogu
+sudo chown root:nginx /etc/nginx/statlite.htpasswd
+sudo chmod 640 /etc/nginx/statlite.htpasswd
+sudo certbot certonly --nginx -d metric.ojogulabs.xyz --deploy-hook "systemctl reload nginx"
+sudo install -m 644 ops/nginx/metric.conf /etc/nginx/conf.d/metric.conf
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+- Use a long, random password. Each address can keep trying about one guess a second.
+- To change the password, run the first line again without `-c`. No reload is needed.
+- After editing the config, run only the last two lines.
+- If `nginx -t` fails, nothing has been reloaded and the other sites keep running. Remove
+  `/etc/nginx/conf.d/metric.conf` until it is fixed.

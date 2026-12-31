@@ -8,10 +8,10 @@ How we find out that something is wrong with Flume, and how we work out why.
 
 | Service | Job | Question it answers | Runs on | Status |
 |---------|-----|---------------------|---------|--------|
-| **Jarvis** | Sends every alert to the Telegram Products topic, plus an 08:30 summary | What needs my attention? | Its own server | Health checks live. Errors, slow requests, disk, memory and reminders planned |
-| **StatLite** | Charts: API traffic, errors, average speed, and the server's CPU, memory and disk | Is this normal? Is it getting worse? | Flume's server | Server charts live. API charts and the public address planned |
+| **Jarvis** | Sends every alert to the Telegram Products topic, plus an 08:30 summary | What needs my attention? | Its own server | Live |
+| **StatLite** | Charts: API traffic, errors, average speed, and the server's CPU, memory and disk | Is this normal? Is it getting worse? | Flume's server | Live |
 | **Sentry** | Traces: the steps inside a request and how long each took. Also checks the site from outside | Which step was slow? | Sentry, EU region | Planned |
-| **`app.log`** | The full story of each request and job, searched by an agent | What exactly happened? | Flume's server | Live. Rotated daily and kept 30 days by `ops/log_alerts.py`, once installed |
+| **`app.log`** | The full story of each request and job, searched by an agent | What exactly happened? | Flume's server | Live. Rotated daily and kept 30 days by `ops/log_alerts.py` |
 
 StatLite charts the whole machine because CPU, memory and disk are shared: another
 project filling the disk takes Flume down too. It does not monitor the other projects.
@@ -156,7 +156,7 @@ Never log tokens, sign-in codes or connection URLs. Log an ID or an email instea
 | Tool | Address | Use it for |
 |------|---------|------------|
 | Jarvis | Telegram, Products topic | Alerts and current status |
-| StatLite | `http://localhost:9095` through a tunnel. Planned: `https://status.flume.ojogulabs.xyz`, with a password | Charts |
+| StatLite | `https://metric.ojogulabs.xyz`, with a password | Charts |
 | `app.log` | `backend/logs/app.log` on the server | Everything about one job: `grep "<job-id>" backend/logs/app.log` |
 | Flower | `http://localhost:5555` through a tunnel | Celery tasks. The first tasks of a job use its ID as the task ID |
 
@@ -172,12 +172,47 @@ touch it:
 docker compose -p flume_monitoring -f compose.monitoring.yaml up -d
 ```
 
-It has no login, so the port is loopback only. Open it through a tunnel, then browse to
+Open it at `https://metric.ojogulabs.xyz`. StatLite has no login of its own, so its port is
+loopback only and Nginx asks for the password (`ops/nginx/metric.conf`, installed as in
+[deploy.md](../deploy.md#charts-address)). If Nginx is down, use a tunnel and browse to
 `http://localhost:9095`:
 
 ```bash
 ssh -N -L 9095:127.0.0.1:9095 <user>@<server>
 ```
+
+### How Nginx fits in
+
+Nginx is the front door. It is the only thing on this server that takes web traffic from
+outside (ports 80 and 443), for Flume and every other site here. StatLite listens on
+`127.0.0.1:9095`, which only programs on this server can reach, so Nginx passes requests on:
+
+```
+Your phone → metric.ojogulabs.xyz → Nginx (443) → StatLite (127.0.0.1:9095)
+```
+
+**What it adds**
+
+- **Password:** without it, anyone with the link could see the charts.
+- **HTTPS:** encrypts the page and the password.
+- **Login limit:** slows down anyone guessing passwords.
+
+**What it does not affect**
+
+- **Collecting data:** StatLite reads Flume's numbers over Docker's internal network. If
+  Nginx went down, it would keep recording, but the page would not open.
+- **Jarvis alerts:** this server sends its reports out, so they do not come in through Nginx.
+- **Other sites:** the charts have their own config file. All sites share one Nginx, so run
+  `nginx -t` before every reload.
+
+**Why not open StatLite's port to the internet?** There would be no password or HTTPS.
+
+**Why `metric.conf` and not `flume.conf`?** Nginx would treat both the same. A separate file
+matches the one-file-per-address habit here (`flume.conf`, `api.flume.conf`), can be removed
+without touching Flume's own site, and fits what StatLite shows: the whole server, not just
+Flume.
+
+### Where the numbers come from
 
 The API serves the numbers at `/statlite/metrics` (`backend/src/utils/statlite.py`).
 Requests that came through Nginx get a 404. The payload is totals only: no paths,
