@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { LoaderCircle } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import { buttonVariants } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { StatusPage } from '@/components/common/StatusPage'
 import { API_BASE } from '@/lib/config'
 import { consumeReturnTo } from '@/lib/returnTo'
 
@@ -62,37 +62,23 @@ export function CallbackPage() {
 
   if (status === 'error') {
     return (
-      <section className="relative overflow-hidden py-20 sm:py-28 lg:py-32">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-3xl text-center">
-            <h2 className="text-display text-3xl sm:text-4xl text-[var(--text-primary)]">
-              Sign in failed
-            </h2>
-            <p className="mt-4 text-lg text-[var(--text-secondary)]">
-              We couldn't complete the sign in. Please try again.
-            </p>
-            <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
-              <a
-                href="/login"
-                className={cn(buttonVariants({ variant: 'default' }), 'px-6')}
-              >
-                Try again
-              </a>
-            </div>
-          </div>
-        </div>
-      </section>
+      <StatusPage
+        title="You're not signed in yet"
+        text="The sign-in link may have expired or been used already. Ask for a new one."
+      >
+        <a href="/login" className={buttonVariants({ size: 'lg' })}>
+          Sign in again
+        </a>
+      </StatusPage>
     )
   }
 
   return (
-    <section className="relative overflow-hidden py-20 sm:py-28 lg:py-32">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-3xl text-center">
-          <LoaderCircle className="h-8 w-8 text-brand animate-spin mx-auto mb-6" />
-          <p className="text-lg text-[var(--text-secondary)]">Completing sign in…</p>
-        </div>
+    <main className="grid min-h-dvh place-items-center px-4">
+      <div className="flex items-center gap-3" role="status">
+        <LoaderCircle className="h-6 w-6 animate-spin text-brand" aria-hidden="true" />
+        <h1 className="text-lg">Signing you in…</h1>
       </div>
-    </section>
+    </main>
   )
 }

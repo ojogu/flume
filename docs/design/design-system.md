@@ -280,7 +280,7 @@ From `@/components/ui/badge`.
 | Variant     | Usage                                               |
 | ----------- | --------------------------------------------------- |
 | `default`   | "Recommended" on the highlighted pricing tier       |
-| `secondary` | "Coming soon" state labels (e.g. WhatsApp platform) |
+| `secondary` | "Coming soon" state labels |
 
 ### 6.6 Navbar
 
@@ -317,73 +317,7 @@ Internal routes use React Router `<Link to="...">`. Anchor/external links use `<
 
 Flat colour only: `--bg` or `--bg-subtle`.
 
-### 6.8 Animated Chat Demo (DemoPlaceholderSection)
-
-**File:** `web/src/components/bot/DemoPlaceholderSection.tsx`  
-**Dependency:** `framer-motion` (added to `web/package.json`)
-
-The demo simulates the **real Telegram interface** users see when interacting with Flume Bot. It is not a Flume-branded chat — it deliberately uses Telegram's own visual language to make the product story concrete.
-
-#### Component structure
-
-```
-DemoPlaceholderSection          ← section wrapper; holds loopKey state
-└── AnimatedChatDemo key={loopKey}  ← remounts on each loop to reset all animation state
-      ├── TelegramIcon            ← inline SVG (same as PlatformsSection)
-      ├── Telegram header         ← bg #229ED9, slides down on mount
-      ├── Chat area               ← 6 sequenced motion.div elements
-      │     ├── BotAvatar         ← small #229ED9 circle with TelegramIcon
-      │     ├── Bot welcome bubble
-      │     ├── User file bubble  (video.mp4)
-      │     ├── User text bubble  ("Trim to the first 30 seconds")
-      │     ├── TypingIndicator   ← 3 pulsing dots, AnimatePresence exit
-      │     ├── Bot reply bubble  ("✅ Done! Here's your clip:")
-      │     └── Bot file attachment (video_trimmed.mp4)
-      └── Telegram input bar      ← static chrome
-```
-
-#### Loop mechanism
-
-`DemoPlaceholderSection` increments a `loopKey` state via a `useCallback` passed as `onComplete`. `AnimatedChatDemo` receives this as `key={loopKey}`, which causes React to fully unmount and remount the component — cleanly resetting all `useState` and `useEffect` timers on each cycle. The loop fires at **7500 ms**.
-
-#### Animation sequence
-
-| ms   | Step                               | Technique                                |
-| ---- | ---------------------------------- | ---------------------------------------- |
-| 0    | Frame fades + scales in            | `opacity: 0→1, scale: 0.95→1`            |
-| 400  | Header slides down                 | `y: -24→0, opacity: 0→1`                 |
-| 900  | Bot welcome bubble                 | slide in from left                       |
-| 1900 | User video file bubble             | slide in from right                      |
-| 2900 | User text bubble                   | slide in from right                      |
-| 3900 | Typing indicator (`● ● ●`)         | 3 dots, staggered scale+opacity loop     |
-| 5000 | Typing exits → bot reply slides in | `AnimatePresence mode="wait"`            |
-| 5550 | Bot file attachment                | `opacity: 0→1, y: 4→0`                   |
-| 7500 | Loop resets                        | `loopKey` increments, component remounts |
-
-#### Telegram color palette
-
-These colors are **component-scoped** inline values. They must **not** be added to `tokens.css` — they represent Telegram's brand, not Flume's design system.
-
-| Element          | Light     | Dark (`dark:`)        |
-| ---------------- | --------- | --------------------- |
-| Header bg        | `#229ED9` | `#229ED9` (unchanged) |
-| Chat bg          | `#EFEBE6` | `#1C1C1E`             |
-| Bot bubble bg    | `#FFFFFF` | `#2C2C2E`             |
-| User bubble bg   | `#EFFDDE` | `#2B5278`             |
-| Input bar bg     | `#F0F0F0` | `#2C2C2E`             |
-| Input field bg   | `#FFFFFF` | `#3A3A3C`             |
-| Icon / dot color | `#ABABAB` | `#ABABAB`             |
-
-Dark mode is applied via Tailwind `dark:` variants (e.g. `dark:bg-[#1C1C1E]`), which works because of the `@custom-variant dark (&:is(.dark *))` defined in `index.css`.
-
-#### Rules
-
-- Never change the Telegram header color away from `#229ED9` — it is a brand color, not a design token.
-- Do not introduce a Flume-branded chat simulation in place of the Telegram one. The product runs on Telegram; the demo should show that.
-- The `{/* PLACEHOLDER: animated chat demo */}` comment is retained in the section wrapper as a landmark for future changes.
-- To update the animation content (new steps, different copy), edit the `AnimatedChatDemo` internal component and adjust the `setTimeout` cascade in its `useEffect`. Match the `LOOP_DELAY_MS` constant to the last step time + hold duration.
-
-### 6.9 Wordmark
+### 6.8 Wordmark
 
 **File:** `web/src/components/common/Wordmark.tsx`
 
@@ -476,47 +410,6 @@ See §3.1 for the type classes. `index.css` also holds the `::selection` colour 
 - White icons (inside colored containers): `text-white`
 - Always set color explicitly — never rely on `currentColor` inheritance without intention.
 
-### Platform brand icons (Telegram, WhatsApp)
-
-Telegram and WhatsApp use **inline SVG components** defined locally in each bot component file. Do not use Lucide's generic `MessageCircle` for these platforms. The SVG paths are:
-
-```tsx
-// Telegram — #229ED9 brand color
-function TelegramIcon({ className }: { className?: string }) {
-    return (
-        <svg
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            className={className}
-            aria-hidden="true"
-        >
-            <path d="M11.944 0A12 12 0 ..." />
-        </svg>
-    );
-}
-
-// WhatsApp — #25D366 brand color
-function WhatsAppIcon({ className }: { className?: string }) {
-    return (
-        <svg
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            className={className}
-            aria-hidden="true"
-        >
-            <path d="M17.472 14.382c..." />
-        </svg>
-    );
-}
-```
-
-These are defined in: `BotHeroSection.tsx`, `PlatformsSection.tsx`, `CTASection.tsx` (bot).
-
-**Platform accent colors (do not change):**
-
-- Telegram: `#229ED9` (icon color, top accent bar, icon container: `bg-[#229ED9]/10`)
-- WhatsApp: `#25D366` (icon color, top accent bar, icon container: `bg-[#25D366]/10`)
-
 ---
 
 ## 9 — Dark Mode
@@ -529,7 +422,7 @@ These are defined in: `BotHeroSection.tsx`, `PlatformsSection.tsx`, `CTASection.
 
 - Every CSS variable in `tokens.css` under `:root` must have a counterpart in `.dark`.
 - Never use hardcoded Flume palette colors in product components. Always use a CSS variable that has a dark mode value.
-- Documented external brand surfaces, such as Telegram and WhatsApp in §8, are the only component-scoped color exceptions.
+- The Google logo on the sign-in button is the only component-scoped color exception.
 - Tailwind `dark:` prefix works with this setup. Use it for one-off dark overrides when a CSS variable isn't warranted.
 - The `Wordmark` component is a pure inline SVG (no PNG assets). It accepts a `variant` prop (`'light' | 'dark' | 'auto'`). Default is `'auto'`, which reads `resolvedTheme` internally — no prop required in most contexts. Pass `variant={resolvedTheme}` explicitly only when the parent already has `resolvedTheme` in scope and wants to force a specific palette (e.g. Navbar).
 
@@ -556,14 +449,15 @@ web/src/
 ├── components/
 │   ├── common/       ← Wordmark, Navbar, Footer, shared public chrome
 │   ├── landing/      ← public landing sections in render order
-│   ├── bot/          ← bot page sections and Telegram simulation
+│   ├── web/          ← Flume Web: the job form, job page and history rows
 │   ├── pricing/      ← pricing sections, comparison table, FAQ
 │   ├── dashboard/    ← dashboard-only shared controls such as ApiKeySelector
 │   └── ui/           ← Base UI/shadcn primitives; Button, Dialog, Table, etc.
 │
 ├── pages/
 │   ├── LandingPage.tsx
-│   ├── BotPage.tsx
+│   ├── WebPage.tsx, WebJobPage.tsx, WebHistoryPage.tsx
+│   ├── CliPage.tsx   ← coming soon; /bot redirects here
 │   ├── PricingPage.tsx
 │   ├── DocsPage.tsx
 │   ├── dashboard/
@@ -606,13 +500,9 @@ Rules:
 
 | File                              | Status              | Note                                                                                             |
 | --------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------ |
-| `DemoPlaceholderSection.tsx`      | ✅ Done             | Telegram-simulated animated chat demo. See §6.8 for full documentation.                          |
 | `PricingHero.tsx`                 | ⚠️ Placeholder data | Tier names, prices, and features are not final. See `// [PLACEHOLDER]` comment.                  |
 | `ComparisonTable.tsx`             | ⚠️ Placeholder data | Feature rows and tier limits are not final. See `// [PLACEHOLDER]` comment.                      |
 | `PricingFAQ.tsx`                  | ⚠️ Placeholder data | FAQ copy reflects current policy assumptions. See `// [PLACEHOLDER]` comment.                    |
-| `Footer.tsx` (WhatsApp link)      | ⚠️ Dummy link       | `https://wa.me/000000000` is a placeholder. Replace with real number before launch.              |
-| `BotHeroSection.tsx` (WhatsApp)   | ⚠️ Dummy link       | Same.                                                                                            |
-| `PlatformsSection.tsx` (WhatsApp) | ⚠️ Coming soon      | WhatsApp card is deliberately disabled (`opacity-75`, `pointer-events-none`). Enable when ready. |
 
 ---
 
@@ -788,7 +678,7 @@ The current frontend baseline is:
 - React `^19.0.0` with TypeScript `^5.6.0`.
 - Vite `^6.0.0` with Tailwind CSS `^4.2.0` and `@tailwindcss/vite`.
 - `shadcn` `^4.7.0` using `@base-ui/react` `^1.4.1`.
-- TanStack Query `^5.60.0`, Zustand `^5.0.14`, Sonner `^1.7.0`, Framer Motion `^12.40.0`.
+- TanStack Query `^5.60.0`, Zustand `^5.0.14`, Sonner `^1.7.0`.
 - `lucide-react` `^0.400.0`; use icons available in the installed version.
 - `Anybody` and `Atkinson Hyperlegible Next` from `@fontsource-variable` packages.
 
@@ -1044,7 +934,7 @@ Responsive behavior is part of the component contract, not a final polish pass.
 - Use `role="status"` and `aria-live="polite"` for async test/result feedback when appropriate.
 - Keep destructive actions keyboard reachable and confirmation dialogs focus-managed by the Base UI primitive.
 - Never rely on color alone for status. Pair color with text, an icon, or a status label.
-- Respect reduced-motion preferences for new Framer Motion or CSS animations. Do not animate layout properties such as `width`, `height`, `top`, or `left`.
+- Respect reduced-motion preferences for new CSS animations. Do not animate layout properties such as `width`, `height`, `top`, or `left`.
 - Test keyboard focus, Escape dismissal, outside-click behavior, and focus return for every new dialog, sheet, menu, select, and tooltip.
 
 ---
@@ -1055,7 +945,7 @@ Motion should clarify state changes, not decorate a dashboard.
 
 - Use the existing Base UI open/close data attributes for dialogs, sheets, accordions, selects, and tooltips.
 - Use short `transition-colors`, `transition-opacity`, or `transition-transform` transitions for local feedback.
-- Use Framer Motion only for intentional sequences or product demonstrations, such as the Telegram demo documented in §6.8.
+- Use CSS for motion. Do not add an animation library for a single effect.
 - Prefer spring or deliberate cubic-bezier easing over linear motion.
 - Never animate a data table row's layout while data is loading; use stable skeletons instead.
 - Every mutation should communicate pending, success, and failure without requiring the user to infer what happened.

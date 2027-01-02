@@ -1,7 +1,6 @@
 import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom'
 import { LandingPage } from '@/pages/LandingPage'
-import { BotPage } from '@/pages/BotPage'
-import { BotBlockedPage } from '@/pages/BotBlockedPage'
+import { CliPage } from '@/pages/CliPage'
 import { PricingPage } from '@/pages/PricingPage'
 import { PricingBlockedPage } from '@/pages/PricingBlockedPage'
 import { WebPage } from '@/pages/WebPage'
@@ -27,7 +26,6 @@ import { AdminPlatformsPage } from '@/pages/admin/AdminPlatformsPage'
 import { AdminStatsPage } from '@/pages/admin/AdminStatsPage'
 import { usePageView } from '@/hooks/usePageView'
 import { PRICING_BLOCKED } from '@/lib/pricing'
-import { BOT_BLOCKED } from '@/lib/bot'
 
 function PageViewTracker() {
   usePageView()
@@ -58,8 +56,13 @@ export const router = createBrowserRouter([
         element: <WebJobPage />,
       },
       {
+        path: '/cli',
+        element: <CliPage />,
+      },
+      {
+        // The Telegram bot was dropped in favour of a CLI. Old links still land somewhere.
         path: '/bot',
-        element: BOT_BLOCKED ? <BotBlockedPage /> : <BotPage />,
+        element: <Navigate to="/cli" replace />,
       },
       {
         path: '/pricing',

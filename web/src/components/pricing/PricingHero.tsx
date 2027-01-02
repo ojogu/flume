@@ -62,7 +62,7 @@ export function PricingHero({ billingPeriod, onBillingPeriodChange }: PricingHer
             Simple, usage-based pricing
           </h1>
           <p className="text-lg text-[var(--text-secondary)] max-w-xl mx-auto">
-            Start free. Scale as you grow. No surprises.
+            Start free and pay only when you need more.
           </p>
         </div>
 

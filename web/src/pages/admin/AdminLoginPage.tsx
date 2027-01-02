@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { LoaderCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Wordmark } from '@/components/common/Wordmark'
 import { useAuthStore } from '@/stores/authStore'
 import { adminLogin } from '@/lib/admin'
@@ -33,50 +34,55 @@ export function AdminLoginPage() {
   }
 
   return (
-    <section className="relative overflow-hidden py-20 sm:py-28 lg:py-32">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-sm">
-          <div className="rounded-xl bg-[var(--bg-card)] p-8 border border-[var(--border-subtle)] shadow-sm">
-            <div className="text-center mb-8">
-              <Wordmark className="mx-auto mb-6" />
-              <h1 className="text-display text-3xl text-[var(--text-primary)]">Admin Access</h1>
-              <p className="mt-2 text-sm text-[var(--text-secondary)]">Sign in to the admin panel</p>
+    <main className="grid min-h-dvh place-items-center px-4 py-16">
+      <div className="w-full max-w-sm">
+        <div>
+          <div>
+            <div className="mb-8">
+              <Link to="/" className="mb-10 inline-flex min-h-11 items-center">
+                <Wordmark />
+              </Link>
+              <h1 className="text-display text-3xl">Admin sign-in</h1>
+              <p className="mt-2 text-[var(--text-secondary)]">For people who run Flume.</p>
             </div>
 
             <form onSubmit={handleSubmit}>
+              <Label htmlFor="email" className="mb-2">Email</Label>
               <Input
+                id="email"
                 type="email"
-                placeholder="admin@example.com"
+                autoComplete="username"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                className="h-10"
               />
+              <Label htmlFor="password" className="mb-2 mt-4">Password</Label>
               <Input
+                id="password"
                 type="password"
-                placeholder="Password"
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                className="h-10 mt-3"
+                className="mb-4"
               />
-              <Button type="submit" variant="default" className="w-full mt-3 h-10" disabled={loading}>
+              <Button type="submit" variant="default" className="w-full mt-3" disabled={loading}>
                 {loading && <LoaderCircle className="h-4 w-4 animate-spin" />}
-                {loading ? 'Signing in...' : 'Sign in'}
+                {loading ? 'Signing in…' : 'Sign in'}
               </Button>
             </form>
 
             {error && (
-              <p className="mt-4 text-sm text-center text-[var(--destructive)] font-medium">
+              <p className="mt-4 text-destructive" role="alert">
                 {error}
               </p>
             )}
           </div>
-          <p className="mt-6 text-center text-xs text-[var(--text-muted)]">
-            <a href="/login" className="underline hover:text-[var(--text-secondary)]">Back to regular login</a>
+          <p className="mt-6 text-sm text-[var(--text-secondary)]">
+            <a href="/login" className="underline hover:text-[var(--text-secondary)]">Not an admin? Sign in here</a>
           </p>
         </div>
       </div>
-    </section>
+    </main>
   )
 }

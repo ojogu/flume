@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { LoaderCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Wordmark } from '@/components/common/Wordmark'
 import { API_BASE } from '@/lib/config'
 import { saveReturnTo } from '@/lib/returnTo'
@@ -57,9 +58,9 @@ export function LoginPage() {
         window.location.href = body.data.url
         return
       }
-      setError('Failed to start Google sign in. Please try again.')
+      setError("Google sign-in didn't start. Please try again.")
     } catch {
-      setError('Failed to connect to the server. Please check your connection.')
+      setError("We couldn't reach Flume. Check your connection and try again.")
     } finally {
       setGoogleLoading(false)
     }
@@ -79,25 +80,27 @@ export function LoginPage() {
         setSent(true)
       } else {
         const data = await response.json()
-        setError(data.message || 'Something went wrong. Please try again.')
+        setError(data.message || "The email wasn't sent. Please try again.")
       }
     } catch (err) {
-      setError('Failed to connect to the server. Please check your connection.')
+      setError("We couldn't reach Flume. Check your connection and try again.")
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <section className="relative overflow-hidden py-20 sm:py-28 lg:py-32">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-sm">
-          <div className="rounded-xl bg-[var(--bg-card)] p-8 border border-[var(--border-subtle)] shadow-sm">
+    <main className="grid min-h-dvh place-items-center px-4 py-16">
+      <div className="w-full max-w-sm">
+        <div>
+          <div>
             {/* Wordmark + heading */}
-            <div className="text-center mb-8">
-              <Wordmark className="mx-auto mb-6" />
-              <h1 className="text-display text-3xl text-[var(--text-primary)]">Welcome back</h1>
-              <p className="mt-2 text-sm text-[var(--text-secondary)]">Sign in to your account</p>
+            <div className="mb-8">
+              <Link to="/" className="mb-10 inline-flex min-h-11 items-center">
+                <Wordmark />
+              </Link>
+              <h1 className="text-display text-3xl">Sign in to Flume</h1>
+              <p className="mt-2 text-[var(--text-secondary)]">Keep your videos and use them on any device. New here? This also makes your account.</p>
             </div>
 
             {/* Google OAuth button */}
@@ -120,48 +123,47 @@ export function LoginPage() {
               <div className="absolute inset-0 flex items-center">
                 <span className="w-full border-t border-[var(--border-subtle)]" />
               </div>
-              <div className="relative flex justify-center text-xs">
-                <span className="bg-[var(--bg-card)] px-2 text-[var(--text-muted)]">
-                  or continue with email
+              <div className="relative flex justify-center text-sm">
+                <span className="bg-[var(--bg)] px-2 text-[var(--text-muted)]">
+                  or use your email
                 </span>
               </div>
             </div>
 
             {/* Magic link form */}
             <form onSubmit={handleSubmit}>
+              <Label htmlFor="email" className="mb-2">Email</Label>
               <Input
+                id="email"
                 type="email"
+                autoComplete="email"
                 placeholder="you@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                className="h-10"
               />
-              <Button type="submit" variant="default" className="w-full mt-3 h-10" disabled={loading}>
+              <Button type="submit" variant="default" className="w-full mt-3" disabled={loading}>
                 {loading && <LoaderCircle className="h-4 w-4 animate-spin" />}
-                {loading ? 'Sending...' : 'Send magic link'}
+                {loading ? 'Sending…' : 'Email me a sign-in link'}
               </Button>
             </form>
 
             {/* Success state */}
             {sent && (
-              <p className="mt-4 text-sm text-center text-brand font-medium">
-                ✓ Check your inbox for the magic link
+              <p className="mt-4 rounded-lg bg-[var(--brand-light)] p-4" role="status">
+                We sent a link to {email}. Open it within 15 minutes to sign in.
               </p>
             )}
 
             {/* Error state */}
             {error && (
-              <p className="mt-4 text-sm text-center text-[var(--destructive)] font-medium">
+              <p className="mt-4 text-destructive" role="alert">
                 {error}
               </p>
             )}
           </div>
-          <p className="mt-6 text-center text-xs text-[var(--text-muted)]">
-            No password needed. Magic links expire in 15 minutes.
-          </p>
         </div>
       </div>
-    </section>
+    </main>
   )
 }
