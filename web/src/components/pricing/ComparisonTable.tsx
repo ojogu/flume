@@ -91,7 +91,7 @@ export function ComparisonTable({ billingPeriod }: ComparisonTableProps) {
               <tr>
                 <th
                   scope="col"
-                  className="py-4 px-6 text-left text-xs font-medium text-[var(--text-muted)] uppercase tracking-wider bg-[var(--bg-card)] border-b border-[var(--border-subtle)] w-[40%]"
+                  className="py-4 px-6 text-left text-sm font-medium text-[var(--text-secondary)] bg-[var(--bg-card)] border-b border-[var(--border-subtle)] w-[40%]"
                 >
                   Feature
                 </th>

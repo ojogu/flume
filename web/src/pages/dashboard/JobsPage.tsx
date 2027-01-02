@@ -90,22 +90,22 @@ export function JobsPage() {
           <button
             onClick={() => refetch()}
             className={cn(
-              "flex items-center gap-2 px-2.5 py-1 rounded-full text-[10px] font-medium tracking-wider uppercase transition-colors duration-200 cursor-pointer hover:bg-brand/10",
+              "flex items-center gap-2 min-h-11 px-3 rounded-lg text-sm font-medium transition-colors duration-200 cursor-pointer hover:bg-brand/10",
               isFetching ? "bg-brand/10 text-brand" : "bg-black/5 dark:bg-white/5 text-[var(--text-muted)]"
             )}
           >
             <RefreshCcw className={cn("h-3 w-3", isFetching && "animate-spin")} />
-            {isFetching ? 'Polling' : 'Live'}
+            {isFetching ? 'Updating…' : 'Refresh'}
           </button>
         </div>
 
         <div className="flex items-center gap-3">
           <Select value={status} onValueChange={(v: string) => { setStatus(v); setPage(1); }}>
-            <SelectTrigger className="w-[160px] bg-[var(--bg-card)]">
-              <SelectValue placeholder="All Statuses" />
+            <SelectTrigger aria-label="Filter by status" className="w-[160px] bg-[var(--bg-card)]">
+              <SelectValue>{status === 'all' ? 'All statuses' : status.charAt(0).toUpperCase() + status.slice(1)}</SelectValue>
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Statuses</SelectItem>
+              <SelectItem value="all">All statuses</SelectItem>
               <SelectItem value="pending">Pending</SelectItem>
               <SelectItem value="processing">Processing</SelectItem>
               <SelectItem value="succeeded">Succeeded</SelectItem>
@@ -128,14 +128,14 @@ export function JobsPage() {
         <Table>
           <TableHeader>
             <TableRow className="bg-[var(--bg-subtle)] hover:bg-[var(--bg-subtle)] border-none">
-              <TableHead className="w-[140px] font-mono text-[10px] uppercase tracking-widest text-[var(--text-muted)]">Status</TableHead>
-              <TableHead className="font-mono text-[10px] uppercase tracking-widest text-[var(--text-muted)]">Job ID</TableHead>
+              <TableHead className="w-[140px]">Status</TableHead>
+              <TableHead>Job ID</TableHead>
               {!activeApiKey && (
-                <TableHead className="font-mono text-[10px] uppercase tracking-widest text-[var(--text-muted)]">API Key</TableHead>
+                <TableHead>API Key</TableHead>
               )}
-              <TableHead className="font-mono text-[10px] uppercase tracking-widest text-[var(--text-muted)]">Source URI</TableHead>
-              <TableHead className="font-mono text-[10px] uppercase tracking-widest text-[var(--text-muted)]">Created</TableHead>
-              <TableHead className="text-right font-mono text-[10px] uppercase tracking-widest text-[var(--text-muted)]">Actions</TableHead>
+              <TableHead>Source URI</TableHead>
+              <TableHead>Created</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -173,13 +173,13 @@ export function JobsPage() {
               data.jobs.map((job) => (
                 <TableRow key={job.id} className="group hover:bg-[var(--bg-subtle)]/50 transition-colors">
                   <TableCell>
-                    <Badge variant={getStatusVariant(job.status)} className="capitalize text-[10px] px-2 py-0">
+                    <Badge variant={getStatusVariant(job.status)} className="capitalize">
                       {job.status.replace('_', ' ')}
                     </Badge>
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
-                      <code className="text-[11px] font-mono text-[var(--text-secondary)] bg-[var(--bg-subtle)] px-1.5 py-0.5 rounded border border-[var(--border-subtle)]">
+                      <code className="text-xs font-mono text-[var(--text-secondary)] bg-[var(--bg-subtle)] px-1.5 py-0.5 rounded border border-[var(--border-subtle)]">
                         {job.id.substring(0, 8)}
                       </code>
                       <button
@@ -187,7 +187,8 @@ export function JobsPage() {
                           e.preventDefault()
                           copyToClipboard(job.id)
                         }}
-                        className="text-[var(--text-muted)] hover:text-brand transition-colors p-1"
+                        aria-label={copiedId === job.id ? 'Job ID copied' : `Copy job ID ${job.id.substring(0, 8)}`}
+                        className="relative cursor-pointer rounded p-1 text-[var(--text-muted)] transition-colors after:absolute after:-inset-3 hover:text-brand"
                       >
                         {copiedId === job.id ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
                       </button>
@@ -195,7 +196,7 @@ export function JobsPage() {
                   </TableCell>
                   {!activeApiKey && (
                     <TableCell>
-                      <span className="text-[11px] font-medium text-[var(--text-muted)]">
+                      <span className="text-xs font-medium text-[var(--text-muted)]">
                         {job.api_key_name || '—'}
                       </span>
                     </TableCell>
@@ -226,7 +227,7 @@ export function JobsPage() {
 
       {data && data.total > 20 && (
         <div className="flex items-center justify-between py-2">
-          <p className="text-[11px] font-medium text-[var(--text-muted)] uppercase tracking-wider">
+          <p className="text-sm text-[var(--text-muted)]">
             Page {data.page} of {Math.ceil(data.total / 20)}
           </p>
           <div className="flex items-center gap-2">

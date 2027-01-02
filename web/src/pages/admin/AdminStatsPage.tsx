@@ -44,7 +44,7 @@ function StatCard({ label, value, icon: Icon }: { label: string; value: number |
     <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 space-y-1">
       <div className="flex items-center gap-2 text-[var(--text-muted)]">
         <Icon className="h-4 w-4" />
-        <span className="text-xs font-medium uppercase tracking-wider">{label}</span>
+        <span className="text-sm font-medium">{label}</span>
       </div>
       <p className="text-2xl font-semibold text-[var(--text-primary)]">{value}</p>
     </div>
@@ -81,12 +81,12 @@ export function AdminStatsPage() {
           <p className="mt-1 text-sm text-[var(--text-secondary)]">{current.subtitle}</p>
         </div>
         <Select value={range} onValueChange={(v) => setRange(v as Range)}>
-          <SelectTrigger className="w-36 bg-[var(--bg-card)] border-[var(--border-subtle)] h-9 text-xs">
+          <SelectTrigger aria-label="Time period" className="w-36 bg-[var(--bg-card)]">
             <SelectValue>{current.label}</SelectValue>
           </SelectTrigger>
           <SelectContent>
             {RANGES.map((r) => (
-              <SelectItem key={r.value} value={r.value} className="text-xs">
+              <SelectItem key={r.value} value={r.value}>
                 {r.label}
               </SelectItem>
             ))}

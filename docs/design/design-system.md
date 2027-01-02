@@ -1052,9 +1052,7 @@ A secret/key reveal flow must:
 The current repository still has implementation drift that should be addressed in future focused passes:
 
 - Several older dashboard/admin pages use raw `<button>` elements for copy actions and the deprecated `icon-sm` size instead of the 44px application hit-area convention.
-- Some existing pages use arbitrary `orange-*`, `red-*`, `black/*`, or `white/*` utilities for status and warning colors instead of semantic tokens.
 - `ApiKeysPage.tsx` and parts of the admin UI use raw labels/checkboxes and have older one-time-secret styling that should converge on the shared dialog/form pattern.
-- `PlatformsPage.tsx` and `JobsPage.tsx` use highly compressed 9–10px uppercase table metadata; use the table rules in §18 when those pages are next refined.
 - The design system currently documents both legacy bracket-style variable utilities and Tailwind v4 parenthesis syntax in older examples. New code must use parenthesis syntax; migrate examples opportunistically.
 - Browser-level visual regression coverage is not yet automated. Until it exists, final UI review should include light/dark and narrow viewport screenshots.
 
