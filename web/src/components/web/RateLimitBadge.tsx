@@ -1,5 +1,6 @@
 import { useWebStore } from '@/stores/webStore'
 import { useAuthStore } from '@/stores/authStore'
+import { MONTHLY_LIMIT_ANONYMOUS } from '@/lib/web'
 
 export function RateLimitBadge() {
   const { accessToken } = useAuthStore()
@@ -9,17 +10,11 @@ export function RateLimitBadge() {
   if (!session || accessToken) return null
 
   const remaining = session.jobsRemaining
-  const dotColor =
-    remaining === 0
-      ? 'bg-red-500'
-      : remaining <= 2
-        ? 'bg-amber-500'
-        : 'bg-green-500'
-
   return (
-    <div className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 py-1 text-xs text-[var(--text-muted)]">
-      <span className={`h-1.5 w-1.5 rounded-full ${dotColor}`} />
-      {remaining} of 5 jobs left this month
-    </div>
+    <p className="text-sm text-[var(--text-muted)]">
+      {remaining === 0
+        ? `You've used all ${MONTHLY_LIMIT_ANONYMOUS} free videos this month. Sign in to make more.`
+        : `${remaining} of ${MONTHLY_LIMIT_ANONYMOUS} free videos left this month.`}
+    </p>
   )
 }

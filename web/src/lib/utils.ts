@@ -30,3 +30,25 @@ export function formatDuration(ms: number | null) {
     .join(':')
 }
 
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  const units = ['KB', 'MB', 'GB', 'TB']
+  let value = bytes / 1024
+  let unit = 0
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024
+    unit++
+  }
+  return `${value >= 100 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`
+}
+
+/** A length in words people read aloud: "35 sec", "6 min 12 sec", "1 hr 4 min". */
+export function formatMediaLength(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds))
+  const hours = Math.floor(total / 3600)
+  const mins = Math.floor((total % 3600) / 60)
+  const secs = total % 60
+  if (hours > 0) return mins > 0 ? `${hours} hr ${mins} min` : `${hours} hr`
+  if (mins > 0) return secs > 0 ? `${mins} min ${secs} sec` : `${mins} min`
+  return `${secs} sec`
+}

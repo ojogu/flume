@@ -6,7 +6,7 @@ import { PricingPage } from '@/pages/PricingPage'
 import { PricingBlockedPage } from '@/pages/PricingBlockedPage'
 import { WebPage } from '@/pages/WebPage'
 import { WebHistoryPage } from '@/pages/WebHistoryPage'
-import { WebFolderPage } from '@/pages/WebFolderPage'
+import { WebJobPage } from '@/pages/WebJobPage'
 import { CallbackPage } from '@/pages/CallbackPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
@@ -55,7 +55,7 @@ export const router = createBrowserRouter([
       },
       {
         path: '/web/history/:jobId',
-        element: <WebFolderPage />,
+        element: <WebJobPage />,
       },
       {
         path: '/bot',

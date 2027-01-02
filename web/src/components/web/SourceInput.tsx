@@ -30,7 +30,7 @@ export function SourceInput() {
       setUploadError(null)
 
       if (file.size > MAX_ANON_BYTES) {
-        setUploadError('File too large. Maximum for anonymous upload is 3 GB.')
+        setUploadError('That file is over 3 GB. Choose a smaller one, or paste a link instead.')
         return
       }
 
@@ -78,47 +78,55 @@ export function SourceInput() {
     <div className="space-y-4">
       <div className="flex gap-1 rounded-lg bg-[var(--bg-subtle)] p-1">
         <button
+          type="button"
+          aria-pressed={sourceType === 'url'}
           onClick={() => { setSourceType('url'); clearFile() }}
           className={cn(
-            'flex-1 flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-colors',
+            'flex-1 flex items-center justify-center gap-2 min-h-11 rounded-md px-3 text-base font-medium transition-colors',
             sourceType === 'url'
               ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-sm'
               : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
           )}
         >
           <LinkIcon className="h-4 w-4" />
-          URL
+          Paste a link
         </button>
         <button
+          type="button"
+          aria-pressed={sourceType === 'upload'}
           onClick={() => { setSourceType('upload'); setSourceUri('') }}
           className={cn(
-            'flex-1 flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-colors',
+            'flex-1 flex items-center justify-center gap-2 min-h-11 rounded-md px-3 text-base font-medium transition-colors',
             sourceType === 'upload'
               ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-sm'
               : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
           )}
         >
           <Upload className="h-4 w-4" />
-          Upload
+          Upload a file
         </button>
       </div>
 
       {sourceType === 'url' ? (
         <div className="space-y-2">
-          <Label htmlFor="source-url">Video URL</Label>
+          <Label htmlFor="source-url">Video link</Label>
           <Input
             id="source-url"
-            placeholder="https://youtube.com/watch?v=..."
+            type="url"
+            inputMode="url"
+            autoComplete="off"
+            placeholder="https://youtube.com/watch?v=…"
+            aria-describedby="source-url-help"
             value={sourceUri}
             onChange={(e) => setSourceUri(e.target.value)}
           />
-          <p className="text-xs text-[var(--text-muted)]">
-            Paste a link from YouTube, TikTok, Twitter, or any supported platform
+          <p id="source-url-help" className="text-sm text-[var(--text-muted)]">
+            From YouTube, TikTok, X and other sites. The video has to be public.
           </p>
         </div>
       ) : (
         <div className="space-y-2">
-          <Label>File</Label>
+          <p className="text-sm font-medium">Your file</p>
           {uploadedFile ? (
             <div className="flex items-center gap-3 rounded-lg border border-[var(--border-subtle)] p-3">
               <FileVideo className="h-5 w-5 text-[var(--text-muted)] shrink-0" />
@@ -130,29 +138,32 @@ export function SourceInput() {
                   {(uploadedFile.size / 1024 / 1024).toFixed(1)} MB
                 </p>
               </div>
-              <button onClick={clearFile} className="p-1 hover:bg-[var(--bg-subtle)] rounded">
-                <X className="h-4 w-4 text-[var(--text-muted)]" />
+              <button
+                onClick={clearFile}
+                aria-label="Remove file"
+                className="flex size-11 items-center justify-center rounded-lg hover:bg-[var(--bg-subtle)]"
+              >
+                <X className="h-4 w-4 text-[var(--text-secondary)]" />
               </button>
             </div>
           ) : (
-            <div
+            <button
+              type="button"
               onDragOver={(e) => { e.preventDefault(); setIsDragging(true) }}
               onDragLeave={() => setIsDragging(false)}
               onDrop={handleDrop}
               onClick={() => fileInputRef.current?.click()}
               className={cn(
-                'flex flex-col items-center gap-2 rounded-lg border-2 border-dashed p-8 cursor-pointer transition-colors',
+                'flex w-full flex-col items-center gap-2 rounded-lg border-2 border-dashed p-8 transition-colors',
                 isDragging
-                  ? 'border-[var(--accent)] bg-[var(--accent-light)]'
-                  : 'border-[var(--border-subtle)] hover:border-[var(--border-strong)]',
+                  ? 'border-brand-text bg-[var(--brand-light)]'
+                  : 'border-input hover:bg-[var(--bg-subtle)]',
               )}
             >
               <Upload className="h-8 w-8 text-[var(--text-muted)]" />
-              <p className="text-sm text-[var(--text-secondary)]">
-                Drop a file here or click to browse
-              </p>
-              <p className="text-xs text-[var(--text-muted)]">Max 3 GB</p>
-            </div>
+              <span className="text-base text-[var(--text-primary)]">Choose a file, or drop one here</span>
+              <span className="text-sm text-[var(--text-muted)]">Up to 3 GB</span>
+            </button>
           )}
           <input
             ref={fileInputRef}
@@ -162,15 +173,20 @@ export function SourceInput() {
             className="hidden"
           />
           {uploadProgress !== null && (
-            <div className="w-full bg-[var(--bg-subtle)] rounded-full h-2">
-              <div
-                className="bg-brand h-2 rounded-full"
-                style={{ width: `${uploadProgress}%` }}
-              />
+            <div className="space-y-1">
+              <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+                <div
+                  className="progress-fill h-full w-full bg-brand"
+                  style={{ transform: `scaleX(${uploadProgress / 100})` }}
+                />
+              </div>
+              <p className="text-sm tabular-nums text-[var(--text-secondary)]" role="status">
+                Uploading, {uploadProgress}%
+              </p>
             </div>
           )}
           {uploadError && (
-            <p className="text-sm text-red-500">{uploadError}</p>
+            <p className="text-sm text-destructive" role="alert">{uploadError}</p>
           )}
         </div>
       )}

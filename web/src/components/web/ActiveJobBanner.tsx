@@ -46,14 +46,14 @@ export function ActiveJobBanner() {
   if (!visible || !job) return null
 
   return (
-    <div className="flex items-center justify-center gap-2.5 rounded-xl border border-brand/20 bg-brand/10 px-4 py-2.5">
-      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand animate-pulse" aria-hidden="true" />
-      <span className="text-sm text-[var(--text-secondary)]">A video is still processing</span>
+    <div className="flex items-center justify-center gap-2.5 rounded-xl bg-[var(--brand-light)] px-4 py-2.5">
+      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand" aria-hidden="true" />
+      <span className="text-sm text-[var(--text-primary)]">You have a video in progress.</span>
       <Link
-        to="/web/history"
+        to={`/web/history/${job.id}`}
         className="text-sm font-medium text-brand hover:underline"
       >
-        View progress →
+        See how it’s going
       </Link>
     </div>
   )

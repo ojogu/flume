@@ -12,6 +12,7 @@
   /* text-brand uses the readable green; bg-brand stays the button fill. */
   --text-color-brand: var(--brand-text);
   --color-brand: var(--brand);
+  --color-brand-text: var(--brand-text);
   --color-brand-mid: var(--brand-mid);
   --color-brand-hover: var(--brand-hover);
   --color-brand-light: var(--brand-light);
@@ -72,7 +73,8 @@
     font-stretch: 150%;
   }
   .word-narrow {
-    font-stretch: 50%;
+    font-stretch: 62%;
+    font-weight: 600;
   }
 }
 

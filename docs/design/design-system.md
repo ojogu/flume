@@ -112,7 +112,7 @@ Both are self-hosted from `@fontsource-variable/*` with `font-display: swap`. Th
 | --------------- | ------------------------------------------------------------------ | ----------------------------- |
 | `.text-display` | Anybody 700, line-height 1.1, letter-spacing -0.015em, balanced wrap | Page and section headings     |
 | `.word-wide`    | `font-stretch: 150%`                                               | One word in a headline (§3.3) |
-| `.word-narrow`  | `font-stretch: 50%`                                                | One word in a headline (§3.3) |
+| `.word-narrow`  | `font-stretch: 62%`, 600                                              | One word in a headline (§3.3) |
 
 ### 3.2 Type Scale
 

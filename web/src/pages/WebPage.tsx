@@ -2,9 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { Loader2, Clock, ArrowRight, LogIn } from 'lucide-react'
-import { Navbar } from '@/components/common/Navbar'
-import { Footer } from '@/components/common/Footer'
+import { Loader2 } from 'lucide-react'
+import { WebLayout } from '@/components/web/WebLayout'
 import { SourceInput } from '@/components/web/SourceInput'
 import { PresetPicker } from '@/components/web/PresetPicker'
 import { PresetParams } from '@/components/web/PresetParams'
@@ -20,8 +19,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { submitJob, submitJobAuth, ApiError } from '@/lib/web'
 import { getJobs, type Job } from '@/lib/jobs'
 import { getOperation, validateRequiredParams, getDefaultParams } from '@/lib/presets'
-import { buttonVariants } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
 
 function HistorySection({ isAuthenticated }: { isAuthenticated: boolean }) {
   const session = useWebStore((s) => s.session)
@@ -31,21 +29,7 @@ function HistorySection({ isAuthenticated }: { isAuthenticated: boolean }) {
     enabled: isAuthenticated,
   })
 
-  if (!isAuthenticated) {
-    return (
-      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-6 text-center space-y-3">
-        <Clock className="h-8 w-8 mx-auto text-[var(--text-muted)] opacity-40" />
-        <p className="text-sm text-[var(--text-secondary)]">Sign in to see your processing history.</p>
-        <Link
-          to="/login?returnTo=/web"
-          className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'gap-2 inline-flex items-center')}
-        >
-          <LogIn className="h-3.5 w-3.5" />
-          Sign in
-        </Link>
-      </div>
-    )
-  }
+  if (!isAuthenticated) return <LoginBenefit />
 
   if (isLoading) {
     return (
@@ -64,16 +48,15 @@ function HistorySection({ isAuthenticated }: { isAuthenticated: boolean }) {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-medium text-[var(--text-muted)]">Recent activity</h2>
+        <h2 className="text-lg font-semibold">Recent videos</h2>
         <Link
           to="/web/history"
-          className="text-xs font-medium text-brand hover:underline flex items-center gap-1"
+          className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline"
         >
-          View all
-          <ArrowRight className="h-3 w-3" />
+          See all
         </Link>
       </div>
-      <div className="divide-y divide-[var(--border-subtle)] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)]">
+      <div className="divide-y divide-[var(--border-subtle)] overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)]">
         {jobs.map((job: Job) => (
           <HistoryRow key={job.id} job={job} apiKey={session?.apiKey ?? null} />
         ))}
@@ -110,6 +93,7 @@ export function WebPage() {
     initSession()
   }, [resetForm, initSession])
 
+  const operation = selectedPreset ? getOperation(selectedPreset) : undefined
   const isJoin = selectedPreset === 'join'
   const clips = (presetParams.clips as unknown[]) ?? []
   const clipsReady =
@@ -156,8 +140,8 @@ export function WebPage() {
       if (err instanceof ApiError) {
         if (err.errorCode === 'monthly_limit_reached') {
           if (!isAuthenticated) {
-            toast.error('Monthly limit reached', {
-              description: 'Sign in to get 20 jobs per month.',
+            toast.error("You've used your free videos for this month", {
+              description: 'Sign in to make 20 a month.',
               action: {
                 label: 'Sign in',
                 onClick: () => { window.location.href = '/login?returnTo=/web' },
@@ -169,7 +153,7 @@ export function WebPage() {
           setError(err.message)
         }
       } else {
-        setError('Something went wrong. Please try again.')
+        setError("We couldn't start this. Check your connection and try again.")
       }
     } finally {
       setSubmitting(false)
@@ -177,101 +161,76 @@ export function WebPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <Navbar />
-      <main className="flex-1 pb-20 md:pb-0">
-        <section className="py-12 sm:py-16">
-          <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 space-y-8">
-            <div className="text-center space-y-3">
-              <h1 className="text-display text-3xl sm:text-4xl text-[var(--text-primary)]">
-                Process your media
-              </h1>
-              <p className="text-[var(--text-secondary)]">
-                Paste a link or upload a file, pick an operation, get the result.
-              </p>
-              <RateLimitBadge />
-            </div>
-
-            {!currentJobId && !jobDetail && (
-              <>
-                <ActiveJobBanner />
-                {!isAuthenticated && <LoginBenefit />}
-                <SourceInput />
-
-                <div className="space-y-4">
-                  <h2 className="text-sm font-medium text-[var(--text-muted)]">Choose an operation</h2>
-                  <PresetPicker />
-                </div>
-
-                {selectedPreset && (
-                  <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-6 space-y-5">
-                    <h3 className="font-semibold text-[var(--text-primary)]">
-                      {getOperation(selectedPreset)?.label} parameters
-                    </h3>
-                    <PresetParams />
-
-                    {validationErrors.length > 0 && (
-                      <div className="rounded-lg bg-red-50 border border-red-200 p-3 dark:bg-red-950 dark:border-red-900">
-                        {validationErrors.map((err) => (
-                          <p key={err} className="text-sm text-red-600 dark:text-red-400">{err}</p>
-                        ))}
-                      </div>
-                    )}
-
-                    {error && (
-                      <div className="rounded-lg bg-red-50 border border-red-200 p-3 dark:bg-red-950 dark:border-red-900">
-                        <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
-                      </div>
-                    )}
-
-                    <button
-                      onClick={handleSubmit}
-                      disabled={!canSubmit}
-                      className={cn(
-                        buttonVariants({ variant: 'default', size: 'lg' }),
-                        'w-full gap-2',
-                        !canSubmit && 'opacity-50 cursor-not-allowed',
-                      )}
-                    >
-                      {isSubmitting ? (
-                        <>
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          Processing...
-                        </>
-                      ) : (
-                        'Process video'
-                      )}
-                    </button>
-                  </div>
-                )}
-              </>
-            )}
-
-            {currentJobId && !jobDetail && (
-              <div className="space-y-4">
-                <JobSourceCard />
-                <JobProgress />
-              </div>
-            )}
-            {jobDetail && <JobResult />}
-
-            {error && !currentJobId && !jobDetail && (
-              <div className="rounded-xl border border-red-200 bg-red-50 p-6 dark:border-red-900 dark:bg-red-950">
-                <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
-              </div>
-            )}
-          </div>
-        </section>
+    <WebLayout>
+      <div className="space-y-10">
+        <header className="space-y-3">
+          <h1 className="text-display text-3xl sm:text-5xl">
+            Trim, <span className="word-narrow">shrink</span> or{' '}
+            <span className="word-wide">resize</span> a video
+          </h1>
+          <p className="text-lg text-[var(--text-secondary)]">
+            Add your video, choose what to do with it, then download the result.
+          </p>
+          <RateLimitBadge />
+        </header>
 
         {!currentJobId && !jobDetail && (
-          <section className="pb-16">
-            <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
-              <HistorySection isAuthenticated={isAuthenticated} />
-            </div>
-          </section>
+          <>
+            <ActiveJobBanner />
+
+            <section aria-label="Your video">
+              <SourceInput />
+            </section>
+
+            <section className="space-y-4">
+              <h2 className="text-lg font-semibold">What should we do with it?</h2>
+              <PresetPicker />
+            </section>
+
+            {operation && (
+              <section className="space-y-5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 sm:p-6">
+                <h2 className="text-lg font-semibold">{operation.label}</h2>
+                <PresetParams />
+
+                {(validationErrors.length > 0 || error) && (
+                  <div className="space-y-1 rounded-lg bg-destructive/10 p-4" role="alert">
+                    {validationErrors.map((err) => (
+                      <p key={err}>{err}</p>
+                    ))}
+                    {error && <p>{error}</p>}
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <Button size="lg" className="w-full" onClick={handleSubmit} disabled={!canSubmit}>
+                    {isSubmitting && <Loader2 className="animate-spin" aria-hidden="true" />}
+                    {isSubmitting ? 'Starting…' : 'Make my file'}
+                  </Button>
+                  {!sourceReady && (
+                    <p className="text-sm text-[var(--text-secondary)]">
+                      {isJoin ? 'Add at least two clips first.' : 'Add a video link or a file first.'}
+                    </p>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {error && !operation && (
+              <p className="rounded-xl bg-destructive/10 p-4" role="alert">{error}</p>
+            )}
+
+            <HistorySection isAuthenticated={isAuthenticated} />
+          </>
         )}
-      </main>
-      <Footer />
-    </div>
+
+        {currentJobId && !jobDetail && (
+          <div className="space-y-4">
+            <JobSourceCard />
+            <JobProgress />
+          </div>
+        )}
+        {jobDetail && <JobResult />}
+      </div>
+    </WebLayout>
   )
 }

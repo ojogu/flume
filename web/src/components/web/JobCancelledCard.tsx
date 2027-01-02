@@ -12,19 +12,19 @@ export function JobCancelledCard() {
       <div className="flex items-start gap-3">
         <Ban className="mt-0.5 h-5 w-5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
         <div className="min-w-0 space-y-1">
-          <p className="text-sm font-semibold text-[var(--text-primary)]">Cancelled</p>
+          <h2 className="text-base font-semibold text-[var(--text-primary)]">You cancelled this</h2>
           <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-            This job was cancelled and won't use your monthly limit.
+            It doesn't count towards your monthly limit.
           </p>
         </div>
       </div>
 
       <button
         onClick={resetJob}
-        className={cn(buttonVariants({ variant: 'default', size: 'sm' }), 'gap-2')}
+        className={cn(buttonVariants({ variant: 'default'}), 'gap-2')}
       >
         <RotateCcw className="h-4 w-4" />
-        Back to form
+        Start again
       </button>
     </div>
   )
