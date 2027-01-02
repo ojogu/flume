@@ -80,7 +80,6 @@ export function ComparisonTable({ billingPeriod }: ComparisonTableProps) {
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
 
         <div className="text-center mb-14">
-          <p className="text-label text-brand mb-3">Compare</p>
           <h2 className="text-display text-3xl sm:text-4xl text-[var(--text-primary)]">
             Everything, side by side
           </h2>
@@ -123,7 +122,7 @@ export function ComparisonTable({ billingPeriod }: ComparisonTableProps) {
                   <tr>
                     <td
                       colSpan={4}
-                      className="py-2.5 px-6 bg-[var(--bg-subtle)] text-label text-[var(--text-muted)]"
+                      className="py-2.5 px-6 bg-[var(--bg-subtle)] text-sm font-medium text-[var(--text-muted)]"
                     >
                       {group.category}
                     </td>

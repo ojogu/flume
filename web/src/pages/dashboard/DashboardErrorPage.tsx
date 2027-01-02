@@ -11,7 +11,6 @@ export function DashboardErrorPage() {
       <p className="text-display text-[6rem] leading-none text-[var(--brand-mid)] select-none mb-4">
         500
       </p>
-      <p className="text-label text-brand mb-2">Error 500</p>
       <h1 className="text-display text-2xl text-[var(--text-primary)] mb-2">
         Something went wrong
       </h1>

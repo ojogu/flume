@@ -138,7 +138,7 @@ export function SupportPage() {
 
         <div className="space-y-4">
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-6">
-            <p className="text-label text-[var(--text-muted)] mb-3">Prefer something else?</p>
+            <p className="text-sm font-medium text-[var(--text-muted)] mb-3">Prefer something else?</p>
             <div className="flex flex-col gap-2">
               <a
                 href={`mailto:${SUPPORT_EMAIL}`}

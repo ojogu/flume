@@ -187,8 +187,8 @@ export function JobProgress() {
 
       <div className="w-full bg-[var(--bg-subtle)] rounded-full h-2 overflow-hidden">
         <div
-          className="progress-fill h-full rounded-full bg-brand"
-          style={{ width: `${progress}%` }}
+          className="progress-fill h-full w-full rounded-full bg-brand"
+          style={{ transform: `scaleX(${progress / 100})` }}
         />
       </div>
 

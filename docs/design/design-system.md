@@ -6,33 +6,40 @@
 
 ## 1 — Design Language
 
-Flume presents as a clean, minimal, developer-facing SaaS product. The visual language is intentionally restrained — generous whitespace, a single green brand accent, and expressive typography used sparingly as a contrast against workhorse UI text.
+**What good looks like:** someone who has never heard of FFmpeg can paste a link, understand what will happen and get their file, on a phone.
 
-| Principle           | Expression                                                                                   |
-| ------------------- | -------------------------------------------------------------------------------------------- |
-| Minimal             | No decorative elements. Every visual element earns its space.                                |
-| Developer-native    | Monospace labels, tight grids, code-like precision in spacing                                |
-| Expressive headings | Instrument Serif italic headings contrast with DM Sans body — this pairing is non-negotiable |
-| One accent          | Brand green (`#1D9E75`) is the only color accent. Never introduce a second accent color.     |
-| Dark mode first     | All tokens are defined for both light and dark. Never hardcode a light-only color.           |
+| Principle              | Expression                                                                                                     |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Plain first            | Say what happens to the video, not which system does it. Technical detail belongs on the dashboard.             |
+| Type carries the brand | Anybody stretches and squeezes. An operation word can act out what it does (§3.3).                              |
+| Flat                   | No gradients, glows, blur or glass. Flat colour, space and type do the work.                                    |
+| Restrained green       | Green marks the main action, the current item or success. Most of the page is neutral. No second accent colour. |
+| Both themes designed   | Every token has a light and a dark value.                                                                       |
+
+**Do not use:** small labels above headings, `01 / 02 / 03` on sections or steps, pill rows or text joined with `·`, thick side borders, grids of identical icon cards, three-part slogans.
 
 ---
 
 ## 2 — Design Tokens
 
-**Source of truth:** `web/src/lib/tokens.css`  
+**Source of truth:** `web/src/lib/tokens.css` (copied in `docs-site/src/styles/tokens.css`)  
 **Tailwind exposure:** `web/src/index.css` → `@theme inline` block
 
 All CSS variables must be defined in `tokens.css` for both `:root` (light) and `.dark`. After adding a variable, expose it in the `@theme inline` block in `index.css` if a Tailwind utility is needed.
 
 ### 2.1 Brand Colors
 
-| Token       | CSS Variable    | Tailwind Utility        | Value (light + dark)       | Usage                                                        |
-| ----------- | --------------- | ----------------------- | -------------------------- | ------------------------------------------------------------ |
-| Brand       | `--brand`       | `text-brand` `bg-brand` | `#1D9E75`                  | CTAs, eyebrow labels, icon tints, active states              |
-| Brand Mid   | `--brand-mid`   | `text-brand-mid`        | `#9FE1CB`                  | Step connectors, focus rings, dashed borders                 |
-| Brand Hover | `--brand-hover` | `text-brand-hover`      | `#085041`                  | Button hover/pressed background                              |
-| Brand Light | `--brand-light` | `bg-(--brand-light)`    | `rgba(29, 158, 117, 0.10)` | Icon container fills, card accent backgrounds, gradient base |
+| Token       | CSS Variable    | Tailwind Utility     | Light                 | Dark                   | Usage                                              |
+| ----------- | --------------- | -------------------- | --------------------- | ---------------------- | -------------------------------------------------- |
+| Brand fill  | `--brand`       | `bg-brand`           | `#15795A`             | `#15795A`              | Primary button and progress fill, under white text |
+| Brand text  | `--brand-text`  | `text-brand`         | `#127355`             | `#3DBB90`              | Links, icons and text in green                     |
+| Brand Hover | `--brand-hover` | `bg-brand-hover`     | `#0F5F46`             | `#0F5F46`              | Primary button hover                               |
+| Brand Mid   | `--brand-mid`   | `text-brand-mid`     | `#9FE1CB`             | `#9FE1CB`              | Logo only                                          |
+| Brand Light | `--brand-light` | `bg-(--brand-light)` | `rgba(21,121,90,0.1)` | `rgba(61,187,144,.12)` | Selected and success backgrounds                   |
+
+`text-brand` and `bg-brand` are **different greens on purpose**. The fill is dark enough for white text; it is too dark to read as text on a dark page. Never write `text-[var(--brand)]`.
+
+White on the brand fill is 5.4:1. Every text colour is at least 4.5:1 on the page, card and subtle backgrounds. Recalculate before changing a value.
 
 ### 2.2 Surface Colors
 
@@ -48,7 +55,7 @@ All CSS variables must be defined in `tokens.css` for both `:root` (light) and `
 | -------------- | -------------------- | --------------------------------------------------- | --------- | --------- | ------------------------------------------- |
 | Primary text   | `--foreground`       | `text-foreground` / `text-(--text-primary)`         | `#1A1A22` | `#F0F0F4` | All headings and primary body text          |
 | Secondary text | `--muted-foreground` | `text-muted-foreground` / `text-(--text-secondary)` | `#5A5A72` | `#9090A8` | Descriptions, card body, nav links          |
-| Muted text     | `--text-muted`       | `text-(--text-muted)`                               | `#9090A8` | `#5A5A72` | Timestamps, footer fine print, placeholders |
+| Muted text     | `--text-muted`       | `text-(--text-muted)`                               | `#666680` | `#8A8AA2` | Timestamps, footer fine print, placeholders |
 
 ### 2.4 Border Colors
 
@@ -68,11 +75,11 @@ These are required by shadcn components. Never rename or remove them. Both `:roo
 --secondary / --secondary-foreground   → subtle fill / dark text
 --muted / --muted-foreground           → subtle fill / secondary text
 --accent / --accent-foreground         → brand light fill / dark text
---destructive / --destructive-foreground → #EF4444 / white
+--destructive / --destructive-foreground → #B91C1C / white (light), #F87171 / near-black (dark)
 --popover / --popover-foreground
 --card / --card-foreground
---input                                → form input background
---ring                                 → #9FE1CB (focus ring)
+--input                                → border of form fields and outline buttons (3:1 or more)
+--ring                                 → focus outline, always at full opacity
 --radius                               → 8px (base, scaled by multipliers)
 ```
 
@@ -94,42 +101,38 @@ In Tailwind: `rounded-xl` = `--radius-xl`. For cards use `rounded-xl`. For icon 
 
 ## 3 — Typography
 
-**Font stack:**
+- **Headings:** `Anybody`, a variable font with a width axis. Chosen because Flume stretches, shrinks and cuts media, and this typeface can do the same.
+- **Body and controls:** `Atkinson Hyperlegible Next`. Drawn for people with low vision, so it stays clear at small sizes.
 
-- **UI / body:** `DM Sans` — loaded via `@fontsource/dm-sans` (weights 400, 500, 600, 700)
-- **Display / headings:** `Instrument Serif` italic — loaded via `@fontsource/instrument-serif` (400-italic only)
-
-These are set in `@theme inline` as `--font-sans` and `--font-serif`.
+Both are self-hosted from `@fontsource-variable/*` with `font-display: swap`. The Anybody file is preloaded in `web/index.html`. They are set in `@theme inline` as `--font-display` and `--font-sans`. Do not add a third family; use the system monospace for IDs, URLs and code.
 
 ### 3.1 Utility Classes
 
-| Class           | CSS Definition                                                                                                    | Usage                                 |
-| --------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| `.text-display` | `font-family: Instrument Serif; font-style: italic; font-weight: 400; line-height: 1.05; letter-spacing: -0.02em` | **All** section headings and hero H1s |
-| `.text-label`   | `font-size: 11px; font-weight: 500; letter-spacing: 0.07em; text-transform: uppercase`                            | Section eyebrow labels                |
-
-Both are defined as plain classes (not `@utility`) in `index.css`. Do not add pseudo-selectors or variants to them.
+| Class           | Definition                                                         | Usage                         |
+| --------------- | ------------------------------------------------------------------ | ----------------------------- |
+| `.text-display` | Anybody 700, line-height 1.1, letter-spacing -0.015em, balanced wrap | Page and section headings     |
+| `.word-wide`    | `font-stretch: 150%`                                               | One word in a headline (§3.3) |
+| `.word-narrow`  | `font-stretch: 50%`                                                | One word in a headline (§3.3) |
 
 ### 3.2 Type Scale
 
 ```
-Hero H1:        .text-display  text-4xl sm:text-5xl lg:text-[3.75rem]  text-[var(--text-primary)]
-Section H2:     .text-display  text-3xl sm:text-4xl                   text-[var(--text-primary)]
-Card H3:        font-semibold  text-base                               text-[var(--text-primary)]
-Surface card H3: font-semibold text-xl                                 text-[var(--text-primary)]
-Body large:     text-lg        leading-relaxed                         text-[var(--text-secondary)]
-Body:           text-sm        leading-relaxed                         text-[var(--text-secondary)]
-Caption:        text-xs                                                text-[var(--text-muted)]
-Eyebrow:        .text-label    text-brand  mb-3
+Landing H1:     .text-display  text-4xl sm:text-5xl lg:text-6xl
+Page H1:        .text-display  text-3xl sm:text-4xl
+Section H2:     .text-display  text-2xl sm:text-3xl
+Group H3:       font-semibold  text-lg
+Body large:     text-lg        text-[var(--text-secondary)]
+Body:           text-base      text-[var(--text-secondary)]
+Dense body:     text-sm        dashboard tables, helper text
+Caption:        text-xs        12px, the smallest size allowed
 ```
 
 ### 3.3 Rules
 
-- `.text-display` is **exclusive to headings**. Never apply it to body text, captions, or labels.
-- `.text-label` is **exclusive to eyebrow labels** above headings. Do not use it for badges, tags, or navigation items.
-- Do not introduce new font families. DM Sans and Instrument Serif are the complete font set.
-
----
+- `.word-wide` and `.word-narrow` are the one highlight idea. Use them on an operation word that means bigger or smaller, on the landing headline and the `/web` title only.
+- A heading stands on its own. Never add a label above it.
+- Sentence case everywhere. No uppercase, letter-spaced labels, including table headers.
+- Nothing below 12px.
 
 ## 4 — Layout & Spacing
 
@@ -150,76 +153,33 @@ For centered prose blocks within a section (hero text, CTA copy):
 
 The pricing grid uses `max-w-5xl mx-auto` as an inner constraint within the standard container.
 
-### 4.2 Section Vertical Rhythm
+### 4.2 Spacing
 
-```
-py-20 sm:py-24            →  all standard content sections
-py-20 sm:py-28 lg:py-32   →  hero sections only (BotHeroSection, HeroSection)
-mb-14                     →  spacing below the section header block (eyebrow + heading)
-```
+Space inside a group is clearly smaller than space between groups. Marketing sections use `py-16 sm:py-24`. Text stays within about 65 characters per line.
 
-### 4.3 Grid Columns
+### 4.3 Sections
 
-| Content                    | Grid                                                 |
-| -------------------------- | ---------------------------------------------------- |
-| Feature cards (4 items)    | `grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5`    |
-| Capability cards (6 items) | `grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5`    |
-| Two surfaces / Platforms   | `grid-cols-1 md:grid-cols-2 gap-5`                   |
-| Pricing tiers              | `grid-cols-1 md:grid-cols-3 gap-5 max-w-5xl mx-auto` |
-| Footer                     | `grid-cols-2 sm:grid-cols-4 gap-8`                   |
-
-### 4.4 Section Background Alternation
-
-Sections alternate between the two surface backgrounds. The pattern for each page:
-
-**Landing:** Hero (default) → Features (subtle) → HowItWorks (default) → Pricing (default) → TwoSurfaces (subtle) → CTA (default + gradient)
-
-**Bot:** BotHero (default) → Demo (subtle) → HowItWorks (default) → Capabilities (subtle) → Platforms (default) → CTA (default + gradient)
-
-```jsx
-// Default
-<section className="py-20 sm:py-24">
-
-// Alternate
-<section className="py-20 sm:py-24 bg-[var(--bg-subtle)]">
-```
+- Left-align by default. Centre only short, single-purpose screens such as sign-in and 404.
+- Separate sections with space and a background change (`bg-[var(--bg-subtle)]`), not lines.
+- Choose the layout from the content. Do not reach for a row of equal cards.
 
 ---
 
 ## 5 — Marketing Section Anatomy
 
-Every public marketing section follows this exact structure. Dashboard and admin pages use the application-page anatomy in §16 instead.
-
 ```jsx
-<section
-    id="section-id"
-    className="py-20 sm:py-24 [optional: bg-[var(--bg-subtle)]]"
->
+<section className="py-16 sm:py-24">
     <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        {/* ── Section header ─────────────────────────────────────── */}
-        <div className="text-center mb-14">
-            <p className="text-label text-brand mb-3">Eyebrow label</p>
-            <h2 className="text-display text-3xl sm:text-4xl text-[var(--text-primary)]">
-                Section headline goes here
-            </h2>
-            {/* Optional subtext — only when the heading needs elaboration */}
-            <p className="mt-4 text-lg text-[var(--text-secondary)]">
-                Supporting sentence.
-            </p>
-        </div>
-        {/* ────────────────────────────────────────────────────────── */}
-
-        {/* Section content: grid, steps, cards, etc. */}
+        <h2 className="text-display text-2xl sm:text-3xl">
+            A heading that says what the section says
+        </h2>
+        <p className="mt-3 max-w-prose text-lg text-[var(--text-secondary)]">
+            Optional sentence, only if the heading needs it.
+        </p>
+        {/* content */}
     </div>
 </section>
 ```
-
-**Rules:**
-
-- Marketing sections use an eyebrow label unless the section is an explicitly documented hero or utility section.
-- Never use `text-display` for the eyebrow — only `.text-label`.
-- `mb-14` on the standard marketing header block is fixed. Do not change it to `mb-12` or `mb-16` without documenting the exception.
-- Dashboard page headers do not need an eyebrow when the page title already provides sufficient context. Never add a redundant kicker to an empty state.
 
 ---
 
@@ -259,113 +219,22 @@ import { cn } from '@/lib/utils'
 
 #### Size usage
 
-| Size      | When to use                                   |
-| --------- | --------------------------------------------- |
-| `lg`      | Hero and CTA section CTAs                     |
-| `default` | Section-level CTAs, mobile sticky bar buttons |
-| `sm`      | Card-level CTAs (`self-start`)                |
-| `icon`    | Square icon-only buttons (`h-10 w-10`)        |
+| Size      | Height | When to use                                              |
+| --------- | ------ | -------------------------------------------------------- |
+| `lg`      | 48px   | The main action on a page                                |
+| `default` | 44px   | Everything else                                          |
+| `sm`      | 36px   | Dense dashboard rows. An invisible area extends it to 44 |
+| `icon`    | 44px   | Icon-only buttons. `icon-sm` extends its area the same way |
 
-#### CTA pairing pattern
-
-Every CTA block has a **primary** + **secondary** pair:
-
-```jsx
-<div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-    <a
-        href="..."
-        className={cn(
-            buttonVariants({ variant: "default", size: "lg" }),
-            "px-6 gap-2",
-        )}
-    >
-        Primary Action <Icon className="h-4 w-4" />
-    </a>
-    <a
-        href="..."
-        className={cn(
-            buttonVariants({ variant: "outline", size: "lg" }),
-            "px-6 gap-2",
-        )}
-    >
-        <Icon className="h-4 w-4" /> Secondary Action
-    </a>
-</div>
-```
+One `default` variant per screen area. If two buttons both look primary, neither is.
 
 ### 6.2 Card
 
-Standard card pattern used across feature grids, capability grids, and surface cards:
+Use a card when it groups one real object: a job, an endpoint, a form. Static cards have no hover effect. A card that is a link gets `hover:border-[var(--border-strong)] transition-colors`. Do not put an icon in a tinted square above every title.
 
-```jsx
-// Compact card (features, capabilities — p-6)
-<div className="group rounded-xl bg-[var(--bg-card)] p-6 border border-[var(--border-subtle)] hover:border-[var(--border-strong)] hover:shadow-sm transition-all duration-200">
-  {/* Icon container */}
-  <div className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--brand-light)]">
-    <Icon className="h-5 w-5 text-brand" />
-  </div>
-  <h3 className="font-semibold text-[var(--text-primary)] mb-2">Title</h3>
-  <p className="text-sm text-[var(--text-secondary)] leading-relaxed">Description</p>
-</div>
+### 6.3 Steps
 
-// Large surface card (TwoSurfaces, Platforms — p-8)
-<div className="group rounded-xl bg-[var(--bg-card)] p-8 border border-[var(--border-subtle)] hover:border-[var(--border-strong)] hover:shadow-sm transition-all duration-200 flex flex-col">
-  {/* Icon container */}
-  <div className="mb-5 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--brand-light)]">
-    <Icon className="h-6 w-6 text-brand" />
-  </div>
-  <h3 className="text-xl font-semibold text-[var(--text-primary)]">Title</h3>
-  <p className="text-sm text-[var(--text-secondary)] leading-relaxed flex-1 mb-6">Description</p>
-  {/* Card CTA */}
-  <a href="..." className={cn(buttonVariants({ variant: 'default', size: 'sm' }), 'self-start gap-1.5 px-4')}>
-    CTA <ArrowRight className="h-3.5 w-3.5" />
-  </a>
-</div>
-```
-
-**Rules:**
-
-- `hover:shadow-sm` + `hover:border-[var(--border-strong)]` on every interactive card. Never omit.
-- `transition-all duration-200` on every card.
-- Icon container color is always `bg-[var(--brand-light)]`, icon is always `text-brand`.
-
-### 6.3 Step Connectors (HowItWorks)
-
-Used in both the landing and bot `HowItWorks` sections. The step circle and dashed connector between steps are a visual signature.
-
-```tsx
-import React from "react";
-
-<div className="flex flex-col md:flex-row items-start gap-8 md:gap-0">
-    {steps.map((step, index) => (
-        <React.Fragment key={step.number}>
-            {/* Step */}
-            <div className="flex-1 flex flex-col items-center text-center px-4 md:px-6">
-                <div className="h-12 w-12 rounded-full bg-[var(--brand-light)] border-2 border-[var(--brand-mid)] flex items-center justify-center mb-5 shrink-0">
-                    <span className="text-sm font-bold text-brand">
-                        {step.number}
-                    </span>
-                </div>
-                <h3 className="text-base font-semibold text-[var(--text-primary)] mb-2">
-                    {step.title}
-                </h3>
-                <p className="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[220px]">
-                    {step.description}
-                </p>
-            </div>
-
-            {/* Dashed connector — desktop only, between steps */}
-            {index < steps.length - 1 && (
-                <div className="hidden md:block shrink-0 w-12 lg:w-16 pt-6">
-                    <div className="border-t-2 border-dashed border-[var(--brand-mid)] w-full" />
-                </div>
-            )}
-        </React.Fragment>
-    ))}
-</div>;
-```
-
-Step numbers are zero-padded strings: `'01'`, `'02'`, `'03'`.
+Only show steps when order matters. Use the words of the step, without numbers or circles.
 
 ### 6.4 Pricing Tier Card
 
@@ -374,9 +243,9 @@ The highlighted (recommended) tier uses a visual ring and scale treatment. Only 
 ```tsx
 <div
     className={cn(
-        "relative rounded-xl bg-[var(--bg-card)] p-8 flex flex-col border transition-all duration-200",
+        "relative rounded-xl bg-[var(--bg-card)] p-8 flex flex-col border transition-colors duration-200",
         tier.highlighted
-            ? "border-[var(--brand)] ring-1 ring-[var(--brand)] shadow-lg scale-[1.02]"
+            ? "border-[var(--brand)] ring-1 ring-[var(--brand)]"
             : "border-[var(--border-subtle)] hover:border-[var(--border-strong)] hover:shadow-sm",
     )}
 >
@@ -418,7 +287,7 @@ From `@/components/ui/badge`.
 ```
 Sticky: sticky top-0 z-50
 Height: h-16
-Background: bg-[var(--bg)]/80 backdrop-blur-md
+Background: bg-[var(--bg)]
 Border: border-b border-[var(--border-subtle)]
 Container: mx-auto max-w-7xl (wider than sections — intentional)
 ```
@@ -444,25 +313,9 @@ All nav links inside the mobile sheet must call `setMobileOpen(false)` in their 
 
 Internal routes use React Router `<Link to="...">`. Anchor/external links use `<a href="...">`.
 
-### 6.7 Section Gradient Backgrounds
+### 6.7 Section Backgrounds
 
-Two gradient utilities are available for Hero and CTA sections:
-
-```jsx
-// Hero — radial glow from top center
-<section className="relative overflow-hidden ...">
-  <div className="gradient-hero absolute inset-0 -z-10" />
-  ...
-</section>
-
-// CTA — radial glow from bottom center
-<section className="relative ...">
-  <div className="gradient-cta absolute inset-0 -z-10" />
-  ...
-</section>
-```
-
-These are defined in `@layer components` in `index.css`. Do not replicate them as inline `style={{}}` props.
+Flat colour only: `--bg` or `--bg-subtle`.
 
 ### 6.8 Animated Chat Demo (DemoPlaceholderSection)
 
@@ -534,7 +387,7 @@ Dark mode is applied via Tailwind `dark:` variants (e.g. `dark:bg-[#1C1C1E]`), w
 
 **File:** `web/src/components/common/Wordmark.tsx`
 
-The Wordmark is the primary Flume brand identity element — an inline SVG combining a three-stripe mark with the logotype "flume" in Instrument Serif italic.
+The Wordmark is the primary Flume brand identity element — an inline SVG combining a three-stripe mark with "flume" in Anybody.
 
 #### Props
 
@@ -561,7 +414,7 @@ Three diagonal parallelogram stripes stacked vertically (viewBox `0 0 124 32`):
 | Middle | `var(--brand-mid)`   | Mid tone                          |
 | Bottom | `var(--brand)`       | Darkest — anchors the mark        |
 
-The logotype `"flume"` is rendered as an SVG `<text>` element: Instrument Serif, italic, weight 400, `fontSize=22`, `letterSpacing=-0.44`, `fill="currentColor"`.
+The letters are Anybody (weight 700, width 110) converted to an SVG path, so the logo never waits for a font. The email logo and share image use the same path: run `npm run generate:og` in `web/` after changing it.
 
 #### Usage
 
@@ -590,12 +443,7 @@ import { Wordmark } from '@/components/common/Wordmark'
 
 Defined in `web/src/index.css`. Follow Tailwind v4 rules — custom utilities go in `@layer components` or `@utility`.
 
-| Class            | Layer               | Definition                                                                    | Usage          |
-| ---------------- | ------------------- | ----------------------------------------------------------------------------- | -------------- |
-| `.gradient-hero` | `@layer components` | `radial-gradient(circle at 50% 0%, var(--brand-light) 0%, transparent 60%)`   | Hero sections  |
-| `.gradient-cta`  | `@layer components` | `radial-gradient(circle at 50% 100%, var(--brand-light) 0%, transparent 60%)` | CTA sections   |
-| `.text-display`  | (plain class)       | Instrument Serif, italic, 400, lh 1.05, ls -0.02em                            | All headings   |
-| `.text-label`    | (plain class)       | 11px, 500, ls 0.07em, uppercase                                               | Eyebrow labels |
+See §3.1 for the type classes. `index.css` also holds the `::selection` colour and one global `prefers-reduced-motion` rule that turns off movement everywhere.
 
 ### Tailwind v4 rules to follow
 
@@ -695,7 +543,7 @@ These are defined in: `BotHeroSection.tsx`, `PlatformsSection.tsx`, `CTASection.
 | No nested `<button>` elements                | Use `render` prop on base-ui primitives (e.g. `SheetTrigger`) instead of wrapping a `Button`                 |
 | Mobile nav closes on link click              | All mobile Sheet nav links call `setMobileOpen(false)` in `onClick`                                          |
 | Disabled platform links                      | Use `aria-disabled="true"` + `tabIndex={-1}` + `pointer-events-none` (not the HTML `disabled` attr on `<a>`) |
-| Focus rings                                  | Configured globally via `outline-ring/50` in `@layer base` — do not override this                            |
+| Focus rings                                  | A solid 2px `--ring` outline on every control. Never lower its opacity or remove it                          |
 
 ---
 
@@ -770,21 +618,13 @@ Rules:
 
 ## 13 — Adding a New Marketing Section (Checklist)
 
-When adding a new public marketing section, verify every item:
-
-- [ ] Section uses `py-20 sm:py-24` vertical padding (or `py-20 sm:py-28 lg:py-32` for hero)
-- [ ] Container is exactly `mx-auto max-w-6xl px-4 sm:px-6 lg:px-8`
-- [ ] Section has a `.text-label text-brand mb-3` eyebrow label
-- [ ] Section heading uses `.text-display text-3xl sm:text-4xl text-[var(--text-primary)]`
-- [ ] Section header block has `text-center mb-14`
-- [ ] Background alternates correctly with adjacent sections (`bg-[var(--bg-subtle)]` or default)
-- [ ] All CTAs use `buttonVariants` — no raw styled `<a>` tags
-- [ ] All cards have `hover:border-[var(--border-strong)] hover:shadow-sm transition-all duration-200`
-- [ ] All icon containers use `bg-[var(--brand-light)]` fill and `text-brand` icon color
-- [ ] Any new CSS variable is added to both `:root` and `.dark` in `tokens.css`
-- [ ] Any new Tailwind utility is added to `@theme inline` in `index.css`
-- [ ] No hardcoded hex color values in the component file
-- [ ] Component has no `aria` accessibility regressions (labels on icon buttons, no nested `<button>`)
+- [ ] It has one job, and no other section already does it
+- [ ] The heading makes sense alone, with nothing above it
+- [ ] Container is `mx-auto max-w-6xl px-4 sm:px-6 lg:px-8`
+- [ ] At most one primary button
+- [ ] No gradient, decorative number, middot row or grid of identical cards
+- [ ] Colours come from tokens, with light and dark checked and contrast calculated
+- [ ] No sideways scroll at 390px, and every tap target is 44px
 
 ### 13.1 Dashboard feature checklist
 
@@ -822,7 +662,7 @@ const [billingPeriod, setBillingPeriod] = useState<'monthly' | 'annual'>('monthl
 
 **File:** `web/src/components/pricing/PricingHero.tsx`
 
-Hero section for the pricing page. Combines a gradient hero header, a billing period toggle, and the three-tier pricing card grid.
+Hero section for the pricing page. Combines a header, a billing period toggle, and the three-tier pricing card grid.
 
 #### Props
 
@@ -833,7 +673,7 @@ Hero section for the pricing page. Combines a gradient hero header, a billing pe
 
 #### Layout
 
-- Section: `py-20 sm:py-28` + `gradient-hero` (hero variant — no eyebrow label)
+- Section: `py-20 sm:py-28`
 - Inner header: `mb-12` (not `mb-14` — no subtext paragraph)
 - Billing toggle: `inline-flex rounded-full bg-[var(--bg-subtle)] p-1 border border-[var(--border-subtle)]`; active state: `bg-[var(--bg-card)] shadow-sm`
 - Tier grid: `grid-cols-1 md:grid-cols-3 gap-5 max-w-5xl mx-auto items-start`
@@ -850,11 +690,11 @@ interface Tier {
     features: string[];
     cta: string;
     href: string;
-    highlighted: boolean; // only one tier may be true — triggers ring + scale treatment
+    highlighted: boolean; // only one tier may be true — triggers the ring
 }
 ```
 
-Tier cards follow the §6.4 Pricing Tier Card pattern. The highlighted card uses `border-[var(--brand)] ring-1 ring-[var(--brand)] shadow-lg scale-[1.02]`. The "Recommended" badge (§6.5) is positioned `absolute -top-3 left-1/2 -translate-x-1/2`.
+Tier cards follow the §6.4 Pricing Tier Card pattern. The highlighted card uses `border-[var(--brand)] ring-1 ring-[var(--brand)]`. The "Recommended" badge (§6.5) is positioned `absolute -top-3 left-1/2 -translate-x-1/2`.
 
 > ⚠️ `// [PLACEHOLDER]` — prices, features, and CTA links are not final.
 
@@ -950,7 +790,7 @@ The current frontend baseline is:
 - `shadcn` `^4.7.0` using `@base-ui/react` `^1.4.1`.
 - TanStack Query `^5.60.0`, Zustand `^5.0.14`, Sonner `^1.7.0`, Framer Motion `^12.40.0`.
 - `lucide-react` `^0.400.0`; use icons available in the installed version.
-- `DM Sans` and `Instrument Serif` from `@fontsource` packages.
+- `Anybody` and `Atkinson Hyperlegible Next` from `@fontsource-variable` packages.
 
 Do not add a package for a one-off visual need. If a package is required, check `web/package.json`, confirm Tailwind/Base UI compatibility, and update this section when the baseline changes.
 
@@ -1019,7 +859,6 @@ Use a compact, left-aligned header. A typical page header is:
 
 Rules:
 
-- Dashboard pages may omit an eyebrow. Do not add one only to satisfy marketing-section rules.
 - Use `space-y-6` for compact tables and `space-y-8` for richer operational cards.
 - Put page-level filters and actions in the header or an adjacent control row, not inside every data item.
 - Use a single primary action per page header. Secondary actions use `outline`, `secondary`, or `ghost`.
@@ -1122,7 +961,7 @@ Use monospace for URLs, IDs, event types, HTTP codes, and response bodies. Use `
 - Prefer borders, separators, and whitespace for subregions inside a card.
 - Avoid card-inside-card repetition. A status callout, form section, or empty activity panel may use a distinct surface only when its semantics justify it.
 - Do not add hover elevation to a static container. Hover depth is reserved for a card that is itself interactive or contains a clearly interactive surface.
-- Interactive cards use `hover:border-(--border-strong) hover:shadow-sm transition-all duration-200`.
+- Interactive cards use `hover:border-(--border-strong) transition-colors duration-200`.
 
 ---
 
@@ -1193,7 +1032,7 @@ Responsive behavior is part of the component contract, not a final polish pass.
 - Use mobile-first classes and allow controls to wrap; do not force a desktop action cluster into a narrow row.
 - Give non-full-width containers a sensible `min-width`/`max-width` relationship and keep `min-w-0` on flex children containing technical text.
 - Use horizontal overflow for wide data tables and wrapping/truncation for URLs, IDs, and source URIs.
-- Maintain at least a 44px visual or hit-area target for icon-only actions on application surfaces. The shared Button `icon` size is 32px, so use an explicit `size-11` hit area when the control is exposed to touch.
+- Maintain at least a 44px visual or hit-area target for icon-only actions on application surfaces. The shared Button sizes already do this.
 - Dialog footers stack on small screens through the shared `DialogFooter`; do not create fixed-width actions that overflow.
 - Use `min-h-[100dvh]` for full-screen page designs; avoid `h-screen` when building new viewport layouts.
 
@@ -1226,7 +1065,7 @@ Motion should clarify state changes, not decorate a dashboard.
 ## 22 — Content & Copy System
 
 - Use sentence case for normal UI labels, buttons, descriptions, table headers, and empty/error copy.
-- Reserve uppercase tracked text for short atomic labels, status badges, or the `.text-label` eyebrow utility.
+- Do not use uppercase tracked text.
 - Use concrete verbs and objects: `Add endpoint`, `Send test event`, `Save changes`, `Delete endpoint`.
 - Keep technical values exact and monospace: URLs, API-key prefixes, job IDs, event names, HTTP codes, and response bodies.
 - Empty states answer what is missing and what the user can do next.

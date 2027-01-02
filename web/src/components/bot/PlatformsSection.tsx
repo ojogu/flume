@@ -24,7 +24,6 @@ export function PlatformsSection() {
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
 
         <div className="text-center mb-14">
-          <p className="text-label text-brand mb-3">Available on</p>
           <h2 className="text-display text-3xl sm:text-4xl text-[var(--text-primary)]">
             No new app. No account. Just chat.
           </h2>
@@ -32,7 +31,7 @@ export function PlatformsSection() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {/* Telegram — fully available */}
-          <div className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] hover:shadow-sm transition-all duration-200 overflow-hidden flex flex-col">
+          <div className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] hover:shadow-sm transition-colors duration-200 overflow-hidden flex flex-col">
             {/* Colored top accent */}
             <div className="h-1 w-full bg-[#229ED9]" />
             <div className="p-8 flex flex-col flex-1">
@@ -61,7 +60,7 @@ export function PlatformsSection() {
           </div>
 
           {/* WhatsApp — coming soon */}
-          <div className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] transition-all duration-200 overflow-hidden flex flex-col opacity-75">
+          <div className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] transition-colors duration-200 overflow-hidden flex flex-col opacity-75">
             {/* Colored top accent */}
             <div className="h-1 w-full bg-[#25D366]" />
             <div className="p-8 flex flex-col flex-1">

@@ -53,7 +53,7 @@ export function PlatformsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-display text-3xl text-[var(--text-primary)]">Supported Platforms</h1>
-        <p className="text-label text-[var(--text-muted)] mt-1 uppercase tracking-widest">Platform catalog and ingestion policy</p>
+        <p className="text-sm font-medium text-[var(--text-muted)] mt-1">Platform catalog and ingestion policy</p>
       </div>
 
       <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] overflow-hidden">

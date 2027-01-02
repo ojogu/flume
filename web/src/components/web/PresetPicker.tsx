@@ -22,7 +22,7 @@ function PresetCard({ op }: { op: OperationDefinition }) {
     <button
       onClick={() => selectPreset(isSelected ? null : op.name)}
       className={cn(
-        'group relative rounded-xl p-5 text-left border transition-all duration-200',
+        'group relative rounded-xl p-5 text-left border transition-colors duration-200',
         isSelected
           ? 'border-2 border-[var(--brand)] bg-[var(--brand-light)] shadow-sm'
           : 'border border-[var(--border-subtle)] bg-[var(--bg-card)] hover:border-[var(--border-strong)] hover:shadow-sm',
@@ -56,7 +56,7 @@ export function PresetPicker() {
         if (ops.length === 0) return null
         return (
           <div key={key}>
-            <p className="text-label text-[var(--text-muted)] mb-3">{label}</p>
+            <p className="text-sm font-medium text-[var(--text-muted)] mb-3">{label}</p>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
               {ops.map((op) => (
                 <PresetCard key={op.name} op={op} />

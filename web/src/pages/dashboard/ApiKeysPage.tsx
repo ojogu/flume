@@ -213,7 +213,7 @@ export function ApiKeysPage() {
           {!createdKey ? (
             <div className="space-y-6 py-4">
               <div className="space-y-2">
-                <p className="text-label text-[var(--text-muted)] px-1 tracking-wider">Label</p>
+                <p className="text-sm font-medium text-[var(--text-muted)] px-1">Label</p>
                 <Input 
                   placeholder="e.g. Production Web App" 
                   value={newKeyName}

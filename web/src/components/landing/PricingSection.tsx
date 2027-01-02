@@ -49,7 +49,6 @@ export function PricingSection() {
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
 
         <div className="text-center mb-14">
-          <p className="text-label text-brand mb-3">Pricing</p>
           <h2 className="text-display text-3xl sm:text-4xl text-[var(--text-primary)]">
             Simple, usage-based pricing
           </h2>
@@ -64,9 +63,9 @@ export function PricingSection() {
             <div
               key={tier.name}
               className={cn(
-                'relative rounded-xl bg-[var(--bg-card)] p-8 flex flex-col border transition-all duration-200',
+                'relative rounded-xl bg-[var(--bg-card)] p-8 flex flex-col border transition-colors duration-200',
                 tier.highlighted
-                  ? 'border-[var(--brand)] ring-1 ring-[var(--brand)] shadow-lg scale-[1.02]'
+                  ? 'border-[var(--brand)] ring-1 ring-[var(--brand)]'
                   : 'border-[var(--border-subtle)] hover:border-[var(--border-strong)] hover:shadow-sm'
               )}
             >

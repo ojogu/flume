@@ -90,7 +90,7 @@ export function JobsPage() {
           <button
             onClick={() => refetch()}
             className={cn(
-              "flex items-center gap-2 px-2.5 py-1 rounded-full text-[10px] font-medium tracking-wider uppercase transition-all duration-300 cursor-pointer hover:bg-brand/10",
+              "flex items-center gap-2 px-2.5 py-1 rounded-full text-[10px] font-medium tracking-wider uppercase transition-colors duration-200 cursor-pointer hover:bg-brand/10",
               isFetching ? "bg-brand/10 text-brand" : "bg-black/5 dark:bg-white/5 text-[var(--text-muted)]"
             )}
           >
@@ -211,7 +211,7 @@ export function JobsPage() {
                   <TableCell className="text-right">
                     <Link
                       to={`/dashboard/jobs/${job.id}${searchParams.toString() ? `?${searchParams.toString()}` : ''}`}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand hover:underline transition-all"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand hover:underline transition-colors"
                     >
                       Inspect
                       <ArrowRight className="h-3 w-3" />

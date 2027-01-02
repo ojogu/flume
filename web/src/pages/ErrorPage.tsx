@@ -11,7 +11,6 @@ export function ErrorPage() {
   return (
     <div className="min-h-screen flex flex-col">
       <main className="relative overflow-hidden flex-1 grid place-items-center px-4 py-20">
-        <div className="gradient-hero absolute inset-0 -z-10" />
         <div className="text-center">
           <Wordmark className="mx-auto mb-14 h-8 w-auto" />
 
@@ -19,7 +18,6 @@ export function ErrorPage() {
             500
           </p>
 
-          <p className="text-label text-brand mb-3 mt-8">Error 500</p>
 
           <h1 className="text-display text-3xl sm:text-4xl text-[var(--text-primary)] mb-4">
             Something went wrong

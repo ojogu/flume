@@ -69,7 +69,7 @@ export function Footer() {
 
           {/* Product */}
           <div>
-            <p className="text-label text-[var(--text-muted)] mb-3">Product</p>
+            <p className="text-sm font-medium text-[var(--text-muted)] mb-3">Product</p>
             <ul className="flex flex-col gap-2.5">
               {productLinks.map((link) => (
                 <li key={link.href + link.label}>
@@ -81,7 +81,7 @@ export function Footer() {
 
           {/* Resources */}
           <div>
-            <p className="text-label text-[var(--text-muted)] mb-3">Resources</p>
+            <p className="text-sm font-medium text-[var(--text-muted)] mb-3">Resources</p>
             <ul className="flex flex-col gap-2.5">
               {resourceLinks.map((link) => (
                 <li key={link.href + link.label}>
@@ -93,7 +93,7 @@ export function Footer() {
 
           {/* Community */}
           <div>
-            <p className="text-label text-[var(--text-muted)] mb-3">Community</p>
+            <p className="text-sm font-medium text-[var(--text-muted)] mb-3">Community</p>
             <ul className="flex flex-col gap-2.5">
               {communityLinks.map((link) => (
                 <li key={link.href + link.label}>

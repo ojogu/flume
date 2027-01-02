@@ -164,7 +164,7 @@ export function SourceInput() {
           {uploadProgress !== null && (
             <div className="w-full bg-[var(--bg-subtle)] rounded-full h-2">
               <div
-                className="bg-brand h-2 rounded-full transition-all"
+                className="bg-brand h-2 rounded-full"
                 style={{ width: `${uploadProgress}%` }}
               />
             </div>

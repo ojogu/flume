@@ -54,12 +54,10 @@ interface PricingHeroProps {
 export function PricingHero({ billingPeriod, onBillingPeriodChange }: PricingHeroProps) {
   return (
     <section className="relative py-20 sm:py-28 overflow-hidden">
-      <div className="gradient-hero absolute inset-0 -z-10" />
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
 
         {/* Section header */}
         <div className="text-center mb-12">
-          <p className="text-label text-brand mb-3">Pricing</p>
           <h1 className="text-display text-4xl sm:text-5xl text-[var(--text-primary)] mb-4">
             Simple, usage-based pricing
           </h1>
@@ -75,7 +73,7 @@ export function PricingHero({ billingPeriod, onBillingPeriodChange }: PricingHer
               onClick={() => onBillingPeriodChange('monthly')}
               aria-pressed={billingPeriod === 'monthly'}
               className={cn(
-                'px-5 py-1.5 rounded-full text-sm font-medium transition-all duration-200',
+                'px-5 py-1.5 rounded-full text-sm font-medium transition-colors duration-200',
                 billingPeriod === 'monthly'
                   ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-sm'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -87,7 +85,7 @@ export function PricingHero({ billingPeriod, onBillingPeriodChange }: PricingHer
               onClick={() => onBillingPeriodChange('annual')}
               aria-pressed={billingPeriod === 'annual'}
               className={cn(
-                'flex items-center gap-2 px-5 py-1.5 rounded-full text-sm font-medium transition-all duration-200',
+                'flex items-center gap-2 px-5 py-1.5 rounded-full text-sm font-medium transition-colors duration-200',
                 billingPeriod === 'annual'
                   ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-sm'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -109,9 +107,9 @@ export function PricingHero({ billingPeriod, onBillingPeriodChange }: PricingHer
               <div
                 key={tier.name}
                 className={cn(
-                  'relative rounded-xl bg-[var(--bg-card)] p-8 flex flex-col border transition-all duration-200',
+                  'relative rounded-xl bg-[var(--bg-card)] p-8 flex flex-col border transition-colors duration-200',
                   tier.highlighted
-                    ? 'border-[var(--brand)] ring-1 ring-[var(--brand)] shadow-lg scale-[1.02]'
+                    ? 'border-[var(--brand)] ring-1 ring-[var(--brand)]'
                     : 'border-[var(--border-subtle)] hover:border-[var(--border-strong)] hover:shadow-sm'
                 )}
               >

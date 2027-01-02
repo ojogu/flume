@@ -5,10 +5,8 @@ import { BOT_COMING_SOON_MESSAGE } from '@/lib/bot'
 export function BotComingSoon() {
   return (
     <section className="relative py-20 sm:py-28 overflow-hidden">
-      <div className="gradient-hero absolute inset-0 -z-10" />
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
-          <p className="text-label text-brand mb-3">Flume Bot</p>
           <h1 className="text-display text-4xl sm:text-5xl text-[var(--text-primary)] mb-4">
             Coming soon
           </h1>

@@ -38,7 +38,6 @@ export function ThreeSurfacesSection() {
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
 
         <div className="text-center mb-14">
-          <p className="text-label text-brand mb-3">Three surfaces</p>
           <h2 className="text-display text-3xl sm:text-4xl text-[var(--text-primary)]">
             One infrastructure. Three ways to use it.
           </h2>
@@ -48,7 +47,7 @@ export function ThreeSurfacesSection() {
           {surfaces.map((surface) => (
             <div
               key={surface.title}
-              className="group rounded-xl bg-[var(--bg-card)] p-8 border border-[var(--border-subtle)] hover:border-[var(--border-strong)] hover:shadow-sm transition-all duration-200 flex flex-col"
+              className="group rounded-xl bg-[var(--bg-card)] p-8 border border-[var(--border-subtle)] hover:border-[var(--border-strong)] hover:shadow-sm transition-colors duration-200 flex flex-col"
             >
               <div className="mb-5 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--brand-light)]">
                 <surface.icon className="h-6 w-6 text-brand" />

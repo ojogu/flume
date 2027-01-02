@@ -8,11 +8,9 @@ export function CTASection() {
   const signInHref = `/login?returnTo=${location.pathname}`
   return (
     <section id="api-access" className="relative py-20 sm:py-24">
-      <div className="gradient-cta absolute inset-0 -z-10" />
 
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
-          <p className="text-label text-brand mb-4">Get started</p>
           <h2 className="text-display text-3xl sm:text-4xl text-[var(--text-primary)]">
             Start building today.
           </h2>

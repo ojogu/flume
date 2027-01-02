@@ -42,7 +42,6 @@ export function WebSection() {
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
 
         <div className="text-center mb-14">
-          <p className="text-label text-brand mb-3">For everyone</p>
           <h2 className="text-display text-3xl sm:text-4xl text-[var(--text-primary)]">
             No API key needed
           </h2>
@@ -56,7 +55,7 @@ export function WebSection() {
           {presets.map((preset) => (
             <div
               key={preset.title}
-              className="group rounded-xl bg-[var(--bg-card)] p-6 border border-[var(--border-subtle)] hover:border-[var(--border-strong)] hover:shadow-sm transition-all duration-200"
+              className="group rounded-xl bg-[var(--bg-card)] p-6 border border-[var(--border-subtle)] hover:border-[var(--border-strong)] hover:shadow-sm transition-colors duration-200"
             >
               <div className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--brand-light)]">
                 <preset.icon className="h-5 w-5 text-brand" />

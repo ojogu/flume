@@ -63,10 +63,8 @@ export function CallbackPage() {
   if (status === 'error') {
     return (
       <section className="relative overflow-hidden py-20 sm:py-28 lg:py-32">
-        <div className="gradient-hero absolute inset-0 -z-10" />
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-3xl text-center">
-            <p className="text-label text-brand mb-3">Authentication</p>
             <h2 className="text-display text-3xl sm:text-4xl text-[var(--text-primary)]">
               Sign in failed
             </h2>
@@ -89,7 +87,6 @@ export function CallbackPage() {
 
   return (
     <section className="relative overflow-hidden py-20 sm:py-28 lg:py-32">
-      <div className="gradient-hero absolute inset-0 -z-10" />
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-3xl text-center">
           <LoaderCircle className="h-8 w-8 text-brand animate-spin mx-auto mb-6" />

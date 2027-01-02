@@ -189,7 +189,7 @@ export function AdminPlatformsPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-display text-3xl text-[var(--text-primary)]">Supported Platforms</h1>
-          <p className="text-label text-[var(--text-muted)] mt-1 uppercase tracking-widest">Platform catalog and ingestion policy</p>
+          <p className="text-sm font-medium text-[var(--text-muted)] mt-1">Platform catalog and ingestion policy</p>
         </div>
         <Button onClick={handleOpenCreate} className="gap-2">
           <Plus className="h-4 w-4" />

@@ -64,7 +64,7 @@ function HistorySection({ isAuthenticated }: { isAuthenticated: boolean }) {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <h2 className="text-label text-[var(--text-muted)]">Recent activity</h2>
+        <h2 className="text-sm font-medium text-[var(--text-muted)]">Recent activity</h2>
         <Link
           to="/web/history"
           className="text-xs font-medium text-brand hover:underline flex items-center gap-1"
@@ -199,7 +199,7 @@ export function WebPage() {
                 <SourceInput />
 
                 <div className="space-y-4">
-                  <h2 className="text-label text-[var(--text-muted)]">Choose an operation</h2>
+                  <h2 className="text-sm font-medium text-[var(--text-muted)]">Choose an operation</h2>
                   <PresetPicker />
                 </div>
 
